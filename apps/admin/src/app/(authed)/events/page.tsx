@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import {
+  ClipboardList,
   Edit2,
   MapPin,
   MoreHorizontal,
@@ -201,6 +202,12 @@ export default function EventsPage() {
                         <Link href={`/events/${ev.id}/edit`}>
                           <Edit2 className="mr-2 h-4 w-4" />
                           Edit
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href={`/events/${ev.id}/surveys`}>
+                          <ClipboardList className="mr-2 h-4 w-4" />
+                          แบบสอบถาม
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>

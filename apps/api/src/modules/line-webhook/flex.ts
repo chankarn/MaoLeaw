@@ -12,6 +12,14 @@ export interface DebtItem {
   paymentStatus: 'PENDING' | 'CLAIMED';
 }
 
+export interface PendingSurvey {
+  id: string;
+  eventId: string;
+  eventName: string;
+  title: string;
+  closesAt: string | null;
+}
+
 export interface UpcomingEvent {
   id: string;
   name: string;
@@ -24,6 +32,7 @@ const quickReply = {
   items: [
     { type: 'action', action: { type: 'message', label: '💸 ยอดค้าง', text: 'บิล' } },
     { type: 'action', action: { type: 'message', label: '📅 งานที่จะถึง', text: 'งาน' } },
+    { type: 'action', action: { type: 'message', label: '📋 แบบสอบถาม', text: 'แบบสอบถาม' } },
     { type: 'action', action: { type: 'message', label: '❓ ช่วยเหลือ', text: 'เมนู' } },
   ],
 };
@@ -91,8 +100,53 @@ export function debtMessage(items: DebtItem[], liffUrl: string) {
   });
 }
 
-export function eventsMessage(events: UpcomingEvent[], liffUrl: string) {
-  if (events.length === 0) return text('ยังไม่มีงานที่จะถึงเลย รอ admin สร้างงานใหม่นะ 🍻');
+function thaiDate(d: Date) {
+  return d.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+/** Surveys waiting for this member's answer (reply → free, no push quota). */
+export function surveysMessage(items: PendingSurvey[], liffUrl: string) {
+  if (items.length === 0) return text('ไม่มีแบบสอบถามรอตอบแล้ว 🎉');
+  const rows = items.slice(0, MAX_ROWS).map((s) => ({
+    type: 'box',
+    layout: 'vertical',
+    action: { type: 'uri', label: s.title.slice(0, 40), uri: `${liffUrl}/events/${s.eventId}/surveys/${s.id}` },
+    contents: [
+      { type: 'text', text: s.title, size: 'sm', weight: 'bold', wrap: true },
+      {
+        type: 'text',
+        text: `${s.eventName}${s.closesAt ? ` · ปิดรับ ${thaiDate(new Date(s.closesAt))}` : ''}`,
+        size: 'xs',
+        color: MUTED,
+        wrap: true,
+      },
+    ],
+  }));
+  const first = items[0]!;
+  return flex(`แบบสอบถามรอตอบ ${items.length} ชุด`, {
+    type: 'bubble',
+    body: {
+      type: 'box',
+      layout: 'vertical',
+      spacing: 'lg',
+      contents: [
+        { type: 'text', text: `รอคุณตอบ ${items.length} ชุด 📋`, weight: 'bold', size: 'md' },
+        { type: 'separator' },
+        ...rows,
+        { type: 'text', text: 'แตะชื่อแบบสอบถามเพื่อตอบ', size: 'xs', color: MUTED, wrap: true },
+      ],
+    },
+    footer: {
+      type: 'box',
+      layout: 'vertical',
+      contents: [button('ตอบเลย', `${liffUrl}/events/${first.eventId}/surveys/${first.id}`)],
+    },
+  });
+}
+
+export function eventsMessage(events: UpcomingEvent[], liffUrl: string, pendingSurveys = 0) {
+  const surveyNote = pendingSurveys > 0 ? ` · มีแบบสอบถามรอตอบ ${pendingSurveys} ชุด พิมพ์ "แบบสอบถาม"` : '';
+  if (events.length === 0) return text(`ยังไม่มีงานที่จะถึงเลย รอ admin สร้างงานใหม่นะ 🍻${surveyNote}`);
 
   const rows = events.slice(0, MAX_ROWS).map((e) => ({
     type: 'box',
@@ -134,6 +188,9 @@ export function eventsMessage(events: UpcomingEvent[], liffUrl: string) {
         { type: 'separator' },
         ...rows,
         { type: 'text', text: '✓ = คุณกดเข้าร่วมแล้ว · แตะเพื่อดูรายละเอียด', size: 'xs', color: MUTED, wrap: true },
+        ...(pendingSurveys > 0
+          ? [{ type: 'text', text: `📋 มีแบบสอบถามรอคุณตอบ ${pendingSurveys} ชุด — พิมพ์ "แบบสอบถาม"`, size: 'xs', color: AMBER, wrap: true }]
+          : []),
       ],
     },
     footer: { type: 'box', layout: 'vertical', contents: [button('เปิดแอป', liffUrl)] },
@@ -141,7 +198,7 @@ export function eventsMessage(events: UpcomingEvent[], liffUrl: string) {
 }
 
 export function helpMessage(liffUrl: string) {
-  return flex('พิมพ์ "บิล" ดูยอดค้าง หรือ "งาน" ดูงานที่จะถึง', {
+  return flex('พิมพ์ "บิล" ดูยอดค้าง "งาน" ดูงานที่จะถึง หรือ "แบบสอบถาม"', {
     type: 'bubble',
     body: {
       type: 'box',
@@ -153,6 +210,7 @@ export function helpMessage(liffUrl: string) {
         { type: 'separator' },
         { type: 'text', text: '💸 "บิล" — ดูยอดที่ยังค้างจ่าย', size: 'sm', wrap: true },
         { type: 'text', text: '📅 "งาน" — ดูงานที่กำลังจะถึง', size: 'sm', wrap: true },
+        { type: 'text', text: '📋 "แบบสอบถาม" — ดูแบบสอบถามที่รอตอบ', size: 'sm', wrap: true },
       ],
     },
     footer: { type: 'box', layout: 'vertical', contents: [button('เปิดแอป', liffUrl)] },

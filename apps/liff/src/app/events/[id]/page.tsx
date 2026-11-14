@@ -21,6 +21,7 @@ import type { DrinkChoice } from '@maoleaw/shared';
 import { googleCalendarUrl, googleMapsUrl, liffUrl } from '@/lib/links';
 import { eventShareCard, eventShareText, openExternal } from '@/lib/share';
 import { ShareSheet } from '@/components/share-sheet';
+import { EventSurveyBanners } from '@/components/survey-banners';
 
 export default function EventDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -128,6 +129,8 @@ export default function EventDetailPage() {
           text={eventShareText(event)}
         />
       </header>
+
+      <EventSurveyBanners eventId={event.id} />
 
       {/* ─── Stats cards ─── */}
       <section className="relative px-4 pt-5">

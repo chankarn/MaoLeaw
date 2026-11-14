@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowRight, Calendar, MapPin, Users } from 'lucide-react';
 import { BottomTab } from '@/components/bottom-tab';
 import { HeroHeader } from '@/components/hero-header';
+import { PendingSurveysCard } from '@/components/survey-banners';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { useActiveEvents } from '@/hooks/use-events';
@@ -20,6 +21,7 @@ export default function MainPage() {
     <>
       <main className="mx-auto max-w-[480px] pb-28">
         <HeroHeader subtitle="งานที่ใกล้ที่สุด" rightLabel="Upcoming" rightValue={totalCount} />
+        <PendingSurveysCard />
 
         {/* Carousel */}
         <section className="pl-4">

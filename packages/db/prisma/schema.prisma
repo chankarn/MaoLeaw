@@ -139,6 +139,8 @@ model Member {
 
   submissions Submission[]
   billShares  BillShare[]
+  surveyRecipients SurveyRecipient[]
+  surveyResponses  SurveyResponse[]
 
   @@index([banned])
 }
@@ -157,6 +159,7 @@ model Event {
   createdBy   AdminUser    @relation("EventCreatedBy", fields: [createdById], references: [id])
   submissions Submission[]
   bill        Bill?
+  surveys     Survey[]
 
   @@index([status, deletedAt, eventDate])
   @@index([eventDate(sort: Desc)])
@@ -255,4 +258,109 @@ model BillShare {
   @@unique([billId, memberId])
   @@index([memberId])
   @@index([pushStatus])
+}
+
+// ─────────────────────────── Surveys (2026-11-14) ───────────────────────────
+
+enum SurveyStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+enum SurveyAudience {
+  ATTENDEES
+  SELECTED
+  ALL_MEMBERS
+}
+
+enum SurveyQuestionType {
+  SHORT
+  LONG
+  SINGLE
+  MULTI
+}
+
+model Survey {
+  id                String         @id @default(uuid()) @db.Uuid
+  eventId           String         @db.Uuid
+  title             String
+  description       String?
+  status            SurveyStatus   @default(DRAFT)
+  audience          SurveyAudience @default(ATTENDEES)
+  // Used while DRAFT for audience SELECTED; recipients are snapshotted on send
+  selectedMemberIds String[]       @default([])
+  anonymous         Boolean        @default(false)
+  showResults       Boolean        @default(false)
+  closesAt          DateTime?      @db.Timestamptz(6)
+  sentAt            DateTime?      @db.Timestamptz(6)
+  closedAt          DateTime?      @db.Timestamptz(6)
+  createdAt         DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime       @updatedAt @db.Timestamptz(6)
+  deletedAt         DateTime?      @db.Timestamptz(6)
+
+  event      Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  questions  SurveyQuestion[]
+  recipients SurveyRecipient[]
+  responses  SurveyResponse[]
+
+  @@index([eventId, deletedAt])
+}
+
+model SurveyQuestion {
+  id          String             @id @default(uuid()) @db.Uuid
+  surveyId    String             @db.Uuid
+  sortOrder   Int
+  type        SurveyQuestionType
+  title       String
+  description String?
+  imagePath   String?
+  required    Boolean            @default(true)
+  minSelect   Int?
+  maxSelect   Int?
+
+  survey  Survey         @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  options SurveyOption[]
+
+  @@index([surveyId])
+}
+
+model SurveyOption {
+  id         String  @id @default(uuid()) @db.Uuid
+  questionId String  @db.Uuid
+  sortOrder  Int
+  label      String
+  imagePath  String?
+
+  question SurveyQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId])
+}
+
+model SurveyRecipient {
+  surveyId   String    @db.Uuid
+  memberId   String    @db.Uuid
+  notifiedAt DateTime? @db.Timestamptz(6)
+  remindedAt DateTime? @db.Timestamptz(6)
+
+  survey Survey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([surveyId, memberId])
+  @@index([memberId])
+}
+
+model SurveyResponse {
+  id          String   @id @default(uuid()) @db.Uuid
+  surveyId    String   @db.Uuid
+  memberId    String   @db.Uuid
+  // [{ questionId, text, optionIds }] — validated against the questions on write
+  answers     Json
+  submittedAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  survey Survey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([surveyId, memberId])
 }

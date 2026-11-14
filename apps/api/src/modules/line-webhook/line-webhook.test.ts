@@ -13,6 +13,9 @@ describe('resolveIntent', () => {
     ['มีนัดไหม', 'EVENTS'],
     ['Event', 'EVENTS'],
     ['จ่ายค่างาน', 'MY_DEBT'], // debt wins over events
+    ['แบบสอบถาม', 'SURVEYS'],
+    ['มีโพลอะไรไหม', 'SURVEYS'],
+    ['ตอบแบบสอบถามงาน', 'SURVEYS'], // surveys win over events
     ['สวัสดี', 'HELP'],
     ['', 'HELP'],
     [null, 'HELP'],

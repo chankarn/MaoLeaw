@@ -1352,6 +1352,15 @@ API (BillsService.claimPaid):
 
 Admin mark PENDING ล้างข้อมูลสลิปทั้งหมด (คืน transRef ให้ใช้ใหม่ได้)
 
+### 9.2.7 Event surveys (2026-11-14)
+- **Model**: `Survey` (per event; DRAFT → OPEN → CLOSED, soft delete) → `SurveyQuestion` (SHORT | LONG | SINGLE | MULTI, required, min/maxSelect, imagePath) → `SurveyOption` (label, imagePath). `SurveyRecipient` snapshots who is asked at send time; `SurveyResponse` holds one JSON answer set per member (`[{questionId, text, optionIds}]`), validated by `checkAnswers()` in `packages/shared/src/survey.ts` (also used by the LIFF form).
+- **Audience**: ATTENDEES (event submissions) · SELECTED (`selectedMemberIds`) · ALL_MEMBERS. Guests, banned and unregistered members are never recipients. Audience is fixed once sent.
+- **Editing**: free while DRAFT; once anyone has answered only title/description/closesAt/showResults change, and anonymity can only be switched on. Members may edit their answers until CLOSED or `closesAt`.
+- **Privacy**: `anonymous` hides names from admins (results/CSV) but keeps answered/not-answered for reminders. `showResults` lets members see totals after answering — never names.
+- **Entry points** (member): (A) optional LINE push invite on send + "ทวง" reminder push to non-responders (1 push each, quota-checked); (B) banners on the LIFF event page, a card on home, badges on my-events; (C) bot command "แบบสอบถาม"/"โพล" (reply, free) and a note in the "งาน" reply. All open `/events/:eventId/surveys/:surveyId`.
+- **Images**: public Supabase bucket `survey-images` (created on first upload), uploaded via `POST /admin/surveys/images` after client-side resize to 1600px. Unused images aren't cleaned up yet.
+- **API**: admin `/admin/events/:eventId/surveys` (GET, POST), `/admin/surveys/:id` (GET, PUT, DELETE), `…/send|close|reopen|remind` (POST), `…/results` (GET); member `/events/:eventId/surveys`, `/members/me/surveys` (pending), `/surveys/:id` (GET), `/surveys/:id/response` (PUT).
+
 ### 9.2.8 Member type removed (2026-10-27)
 - Sign-up asks only name + favourite drink. Member type (university) is no longer collected, shown, filtered or exported anywhere (LIFF register/profile/event list, admin members/settings/dashboard, CSV, `/config` + `/admin/settings/config` endpoints).
 - Data kept on purpose: `Member.memberType` stays with `@default(FRIEND)` (21 members had values; 8 had picked FRIEND/OTHER). `AppConfig.memberTypeLabels` is unused. Drop both in a later migration if they stay unneeded — or reuse as per-group tags.

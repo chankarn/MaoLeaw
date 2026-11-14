@@ -13,6 +13,7 @@ import { AdminSettingsModule } from './modules/admin-settings/admin-settings.mod
 import { HealthModule } from './modules/health/health.module';
 import { LineWebhookModule } from './modules/line-webhook/line-webhook.module';
 import { ReceiptsModule } from './modules/receipts/receipts.module';
+import { SurveysModule } from './modules/surveys/surveys.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
 import { configValidationSchema } from './config/env.validation';
 
@@ -46,6 +47,7 @@ import { configValidationSchema } from './config/env.validation';
     HealthModule,
     LineWebhookModule,
     ReceiptsModule,
+    SurveysModule,
   ],
   providers: [
     {

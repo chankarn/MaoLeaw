@@ -1,11 +1,12 @@
-// Chat bot (1-on-1 only): answers "บิล" / "งาน" / help with free reply messages.
+// Chat bot (1-on-1 only): answers "บิล" / "งาน" / "แบบสอบถาม" / help with free reply messages.
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { prisma } from '@maoleaw/db';
 import { LineService } from '../auth/line.service';
 import { BillsService } from '../bills/bills.service';
 import { EventsService } from '../events/events.service';
-import { debtMessage, eventsMessage, helpMessage, notRegisteredMessage, text } from './flex';
+import { SurveysService } from '../surveys/surveys.service';
+import { debtMessage, eventsMessage, helpMessage, notRegisteredMessage, surveysMessage, text } from './flex';
 import { resolveIntent } from './intent';
 
 /** The subset of a LINE webhook event this bot reads. */
@@ -25,6 +26,7 @@ export class LineWebhookService {
     private readonly line: LineService,
     private readonly bills: BillsService,
     private readonly events: EventsService,
+    private readonly surveys: SurveysService,
   ) {}
 
   /** Each event has its own reply token; one failure must not block the others. */
@@ -58,14 +60,21 @@ export class LineWebhookService {
     if (e.type === 'follow') return helpMessage(liffUrl);
 
     const intent = e.message?.type === 'text' ? resolveIntent(e.message.text) : 'HELP';
+    if (intent === 'SURVEYS') {
+      return surveysMessage(await this.surveys.listPending(member.id), liffUrl);
+    }
     if (intent === 'MY_DEBT') {
       return debtMessage(await this.bills.getMyOutstanding(member.id), liffUrl);
     }
     if (intent === 'EVENTS') {
-      const upcoming = await this.events.listActive(member.id);
+      const [upcoming, pending] = await Promise.all([
+        this.events.listActive(member.id),
+        this.surveys.listPending(member.id),
+      ]);
       return eventsMessage(
         upcoming.map((ev) => ({ ...ev, eventDate: new Date(ev.eventDate) })),
         liffUrl,
+        pending.length,
       );
     }
     return helpMessage(liffUrl);

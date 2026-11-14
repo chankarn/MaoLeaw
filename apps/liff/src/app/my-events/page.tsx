@@ -9,10 +9,12 @@ import { HeroHeader } from '@/components/hero-header';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { useMyEvents } from '@/hooks/use-events';
+import { usePendingCountByEvent } from '@/components/survey-banners';
 import { eventTimeStatus, formatThaiDateTime } from '@/lib/utils';
 
 export default function MyEventsPage() {
   const { data, isLoading, isError, refetch } = useMyEvents();
+  const pendingByEvent = usePendingCountByEvent();
   const count = data?.items.length ?? 0;
 
   return (
@@ -45,6 +47,11 @@ export default function MyEventsPage() {
                       <div className="mb-2 flex items-start justify-between gap-2">
                         <h2 className="line-clamp-2 font-semibold leading-snug">{ev.name}</h2>
                         <div className="flex gap-1.5">
+                          {(pendingByEvent.get(ev.id) ?? 0) > 0 && (
+                            <Badge variant="secondary" className="h-5 bg-amber-100 px-1.5 text-[10px] text-amber-800">
+                              📋 {pendingByEvent.get(ev.id)}
+                            </Badge>
+                          )}
                           {ev.hasBill && (
                             <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
                               💵 มีบิล
