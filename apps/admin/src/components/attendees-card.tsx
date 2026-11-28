@@ -64,7 +64,10 @@ export function AttendeesCard({
               className="inline-flex items-center gap-1 rounded-full border bg-white py-0.5 pl-2.5 pr-1 text-xs"
             >
               <span>{DRINK_SHORT[a.drinkChoice]}</span>
-              <span className="max-w-[9rem] truncate">{a.name}</span>
+              <span className="max-w-[12rem] truncate">
+                {a.name}
+                {a.lineName && <span className="text-muted-foreground"> ({a.lineName})</span>}
+              </span>
               {a.isGuest && <span className="rounded bg-stone-100 px-1 text-[10px] text-stone-500">แขก</span>}
               <button
                 type="button"

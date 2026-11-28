@@ -38,6 +38,8 @@ export interface EventListItemDto {
 export interface AttendeeDto {
   memberId: string;
   name: string;
+  /** LINE display name, only when it differs from `name` (null for guests). */
+  lineName: string | null;
   pictureUrl: string | null;
   drinkChoice: DrinkChoice;
   isMe: boolean;

@@ -223,7 +223,10 @@ export default function EventDetailPage() {
                 </Avatar>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-semibold">{a.name}</span>
+                    <span className="truncate text-sm font-semibold">
+                      {a.name}
+                      {a.lineName && <span className="font-normal text-muted-foreground"> ({a.lineName})</span>}
+                    </span>
                     {a.isMe && (
                       <Badge variant="default" className="h-5 px-1.5 text-[10px]">
                         คุณ

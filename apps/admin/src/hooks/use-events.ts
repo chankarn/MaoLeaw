@@ -79,6 +79,8 @@ export function useEventsForBill() {
 export interface EventAttendee {
   memberId: string;
   name: string;
+  /** LINE display name when it differs from `name`. */
+  lineName: string | null;
   drinkChoice: 'LIQUOR' | 'BEER' | 'NONE';
   /** Walk-in added by an admin, no LINE account. */
   isGuest: boolean;

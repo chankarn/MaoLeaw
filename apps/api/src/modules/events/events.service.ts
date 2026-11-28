@@ -1,6 +1,7 @@
 // File: apps/api/src/modules/events/events.service.ts
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { prisma } from '@maoleaw/db';
+import { lineNameHint } from '@maoleaw/shared';
 import type {
   BillStatus,
   AttendeeDto,
@@ -81,6 +82,7 @@ export class EventsService {
                 customName: true,
                 lineDisplayName: true,
                 linePictureUrl: true,
+                isGuest: true,
               },
             },
           },
@@ -91,13 +93,17 @@ export class EventsService {
 
     if (!event) throw new NotFoundException('ไม่พบงานนี้ (อาจถูกลบไปแล้ว)');
 
-    const attendees: AttendeeDto[] = event.submissions.map((s) => ({
-      memberId: s.memberId,
-      name: s.nameSnapshot || s.member.customName || s.member.lineDisplayName,
-      pictureUrl: s.member.linePictureUrl,
-      drinkChoice: s.drinkChoice,
-      isMe: s.memberId === memberId,
-    }));
+    const attendees: AttendeeDto[] = event.submissions.map((s) => {
+      const name = s.nameSnapshot || s.member.customName || s.member.lineDisplayName;
+      return {
+        memberId: s.memberId,
+        name,
+        lineName: lineNameHint(name, s.member.lineDisplayName, s.member.isGuest),
+        pictureUrl: s.member.linePictureUrl,
+        drinkChoice: s.drinkChoice,
+        isMe: s.memberId === memberId,
+      };
+    });
 
     const stats = this.computeStats(event.submissions.map((s) => s.drinkChoice));
 
@@ -233,17 +239,25 @@ export class EventsService {
       where: { id: eventId, deletedAt: null },
       include: {
         submissions: {
-          include: { member: { select: { id: true, customName: true, lineDisplayName: true, isGuest: true } } },
+          include: {
+            member: {
+              select: { id: true, customName: true, lineDisplayName: true, isGuest: true },
+            },
+          },
         },
       },
     });
     if (!event) throw new NotFoundException('ไม่พบงานนี้ (อาจถูกลบไปแล้ว)');
-    return event.submissions.map((s) => ({
-      memberId: s.memberId,
-      name: s.nameSnapshot || s.member.customName || s.member.lineDisplayName,
-      drinkChoice: s.drinkChoice,
-      isGuest: s.member.isGuest,
-    }));
+    return event.submissions.map((s) => {
+      const name = s.nameSnapshot || s.member.customName || s.member.lineDisplayName;
+      return {
+        memberId: s.memberId,
+        name,
+        lineName: lineNameHint(name, s.member.lineDisplayName, s.member.isGuest),
+        drinkChoice: s.drinkChoice,
+        isGuest: s.member.isGuest,
+      };
+    });
   }
 
   private computeStats(choices: DrinkChoice[]): EventStatsDto {

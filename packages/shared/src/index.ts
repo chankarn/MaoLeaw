@@ -5,3 +5,4 @@ export * from './constants';
 export * from './bill-calc';
 export * from './merge-items';
 export * from './survey';
+export * from './names';
