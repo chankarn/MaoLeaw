@@ -1,5 +1,5 @@
 import type { Prisma } from '@maoleaw/db';
-import { billGrandTotal, calculateBill, sumItemPrices, type CalcAttendee } from '@maoleaw/shared';
+import { billGrandTotal, calculateBill, sumExemptPrices, sumItemPrices, type CalcAttendee } from '@maoleaw/shared';
 
 /**
  * Rebuild a DRAFT bill's shares from its stored items + the event's current submissions.
@@ -23,10 +23,11 @@ export async function recomputeDraftShares(tx: Prisma.TransactionClient, billId:
     itemType: it.itemType,
     extraMemberIds: it.extraMemberIds,
     customMemberIds: it.customMemberIds,
+    chargesExempt: it.chargesExempt,
   }));
   const charges = { serviceChargePercent: bill.serviceChargePercent, vatPercent: bill.vatPercent };
   const { shares } = calculateBill(items, attendees, charges);
-  await tx.bill.update({ where: { id: billId }, data: { totalAmount: billGrandTotal(sumItemPrices(items), charges) } });
+  await tx.bill.update({ where: { id: billId }, data: { totalAmount: billGrandTotal(sumItemPrices(items), charges, sumExemptPrices(items)) } });
 
   await tx.billShare.deleteMany({ where: { billId } });
   await tx.billShare.createMany({

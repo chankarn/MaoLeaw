@@ -518,7 +518,10 @@ function BreakGroup({
         <ul className="mt-1.5 space-y-1 pl-7 text-xs text-muted-foreground">
           {items.map((it, i) => (
             <li key={i} className="flex items-center justify-between gap-3">
-              <span className="truncate">{it.name}</span>
+              <span className="truncate">
+                {it.name}
+                {it.chargesExempt && <span className="ml-1 text-[10px] text-stone-400">(ไม่คิดค่าบริการ/VAT)</span>}
+              </span>
               <span className="shrink-0 font-mono tabular-nums">{formatBaht(it.amount)}</span>
             </li>
           ))}

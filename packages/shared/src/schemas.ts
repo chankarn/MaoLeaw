@@ -81,6 +81,8 @@ export const billItemInputSchema = z
     itemType: billItemTypeSchema,
     extraMemberIds: z.array(z.string().uuid()).default([]),
     customMemberIds: z.array(z.string().uuid()).default([]),
+    /** Bought outside the venue — no service charge / VAT on it. */
+    chargesExempt: z.boolean().default(false),
     sortOrder: z.number().int().nonnegative().default(0),
   })
   .superRefine((val, ctx) => {

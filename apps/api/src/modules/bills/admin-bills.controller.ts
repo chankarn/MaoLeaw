@@ -31,7 +31,9 @@ import { BillsService } from './bills.service';
 
 const previewSchema = z.object({
   eventId: z.string().uuid(),
-  items: z.array(z.object({ price: z.number().int().nonnegative(), itemType: billItemTypeSchema })),
+  items: z.array(
+    z.object({ price: z.number().int().nonnegative(), itemType: billItemTypeSchema, chargesExempt: z.boolean().optional() }),
+  ),
   serviceChargePercent: chargePercentSchema.optional(),
   vatPercent: chargePercentSchema.optional(),
 });

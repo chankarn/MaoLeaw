@@ -12,6 +12,7 @@ export interface MergeableItem {
   itemType: BillItemType;
   extraMemberIds: string[];
   customMemberIds: string[];
+  chargesExempt?: boolean;
 }
 
 const QTY_SUFFIX = /\s*[x×*]\s*(\d+)\s*$/i;
@@ -32,6 +33,7 @@ function mergeKey(item: MergeableItem): string | null {
     item.itemType,
     ids(item.extraMemberIds),
     ids(item.customMemberIds),
+    item.chargesExempt ? 'exempt' : '',
   ].join('|');
 }
 

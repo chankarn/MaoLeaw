@@ -42,6 +42,7 @@ interface AdminBillDetail {
     itemType: 'LIQUOR' | 'BEER' | 'MIXER' | 'SHARED' | 'CUSTOM';
     extraMemberIds: string[];
     customMemberIds: string[];
+    chargesExempt: boolean;
     sortOrder: number;
   }>;
   shares: Array<{

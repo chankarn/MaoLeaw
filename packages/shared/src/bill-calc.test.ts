@@ -8,6 +8,7 @@ import {
   type CalcItem,
   applyCharges,
   billGrandTotal,
+  sumExemptPrices,
 } from './bill-calc';
 
 const attendees: CalcAttendee[] = [
@@ -222,7 +223,7 @@ describe('calculateMemberItemLines', () => {
   it('CUSTOM items land in the shared bucket and only for chosen members', () => {
     const custom = [item({ id: 'c1', price: 90, itemType: 'CUSTOM', customMemberIds: ['m2'] })];
     expect(calculateMemberItemLines(custom, attendees, 'm2')).toEqual([
-      { itemId: 'c1', bucket: 'shared', amount: 90 },
+      { itemId: 'c1', bucket: 'shared', amount: 90, chargesExempt: false },
     ]);
     expect(calculateMemberItemLines(custom, attendees, 'm1')).toEqual([]);
   });
@@ -295,5 +296,33 @@ describe('service charge and VAT', () => {
   it('billGrandTotal matches the receipt', () => {
     // From a real receipt: items 31,260 · service 10% 3,126 · VAT 7% 2,407 → 36,793
     expect(billGrandTotal(31260, { serviceChargePercent: 10, vatPercent: 7 })).toBe(36793);
+  });
+});
+
+describe('items bought outside the venue', () => {
+  const charges = { serviceChargePercent: 10, vatPercent: 7 };
+
+  it('are split as usual but carry no service charge / VAT', () => {
+    const { shares } = calculateBill(
+      [
+        item({ id: 'food', price: 400, itemType: 'SHARED' }), // 100 each
+        item({ id: 'cake', price: 800, itemType: 'SHARED', chargesExempt: true }), // 200 each, no %
+      ],
+      attendees,
+      charges,
+    );
+    const m4 = shares.find((s) => s.memberId === 'm4')!;
+    // charges only on 100: 100 → 117.7 → 118; plus cake 200 → 318
+    expect(m4).toMatchObject({ sharedAmount: 300, serviceAmount: 10, vatAmount: 8, amount: 318 });
+  });
+
+  it('billGrandTotal leaves the exempt part out of the %', () => {
+    expect(billGrandTotal(1200, charges, 800)).toBe(Math.round(400 * 1.1 * 1.07) + 800); // 471 + 800
+    expect(sumExemptPrices([item({ id: 'a', price: 50, itemType: 'SHARED', chargesExempt: true }), item({ id: 'b', price: 70, itemType: 'SHARED' })])).toBe(50);
+  });
+
+  it('member item lines say which items are exempt', () => {
+    const lines = calculateMemberItemLines([item({ id: 'cake', price: 800, itemType: 'SHARED', chargesExempt: true })], attendees, 'm1');
+    expect(lines[0]).toMatchObject({ itemId: 'cake', chargesExempt: true });
   });
 });

@@ -226,6 +226,8 @@ model BillItem {
   itemType        BillItemType
   extraMemberIds  String[]     @default([]) @db.Uuid
   customMemberIds String[]     @default([]) @db.Uuid
+  // Bought outside the venue (e.g. a cake): no service charge / VAT on it
+  chargesExempt   Boolean      @default(false)
   sortOrder       Int          @default(0)
 
   bill Bill @relation(fields: [billId], references: [id], onDelete: Cascade)

@@ -41,6 +41,7 @@ export default function EditBillPage() {
           itemType: it.itemType,
           extraMemberIds: it.extraMemberIds ?? [],
           customMemberIds: it.customMemberIds ?? [],
+          chargesExempt: it.chargesExempt,
           sortOrder: it.sortOrder,
         })),
       }}

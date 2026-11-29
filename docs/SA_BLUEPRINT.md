@@ -1357,6 +1357,7 @@ Admin mark PENDING ล้างข้อมูลสลิปทั้งหม�
 - `BillShare.serviceAmount` / `vatAmount` store the parts; `amount` = shared + drink + mixer + service + VAT. `Bill.totalAmount` = `billGrandTotal()` (what the restaurant charges).
 - Changing only the % on a DRAFT recomputes shares (`recomputeDraftShares`). Sent bills keep their snapshot.
 - Receipt AI no longer returns service/VAT lines as items; it reports the % (or the parser derives it from such lines) and the admin form fills the % in.
+- `BillItem.chargesExempt`: items bought outside the venue (e.g. a cake) are split as usual but excluded from each person's chargeable subtotal and from the % part of `billGrandTotal(itemsTotal, charges, exemptTotal)`. The admin form shows the checkbox only when the bill has service/VAT.
 - Mixer default set changed the same day: liquor drinkers + non-drinkers (beer drinkers excluded).
 
 ### 9.2.7 Event surveys (2026-11-14)

@@ -474,6 +474,7 @@ export default function BillDetailPage() {
                       <p className="font-medium">{it.name}</p>
                       <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                         {ITEM_TYPE_LABEL[it.itemType]}
+                        {it.chargesExempt && ' · นอกร้าน ไม่คิด %'}
                       </p>
                     </div>
                     <span className="font-mono tabular-nums">{formatBaht(it.price)}</span>

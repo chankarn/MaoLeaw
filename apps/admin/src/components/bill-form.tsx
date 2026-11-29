@@ -25,6 +25,8 @@ interface RowState {
   extraMemberIds: string[];
   customMemberIds: string[];
   expanded: boolean;
+  /** Bought outside the venue — no service charge / VAT. */
+  chargesExempt?: boolean;
   /** Filled in from a receipt photo and the AI wasn't sure about the type. */
   aiUnsure?: boolean;
 }
@@ -68,6 +70,7 @@ export interface BillFormInitial {
     itemType: BillItemType;
     extraMemberIds: string[];
     customMemberIds: string[];
+    chargesExempt?: boolean;
     sortOrder: number;
   }>;
 }
@@ -110,6 +113,7 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
           itemType: it.itemType,
           extraMemberIds: it.extraMemberIds ?? [],
           customMemberIds: it.customMemberIds ?? [],
+          chargesExempt: it.chargesExempt ?? false,
           expanded: false,
         }))
       : [newRow()],
@@ -172,6 +176,11 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
     () => rows.reduce((s, r) => s + (typeof r.price === 'number' ? r.price : 0), 0),
     [rows],
   );
+  const exemptTotal = useMemo(
+    () => rows.reduce((s, r) => s + (r.chargesExempt && typeof r.price === 'number' ? r.price : 0), 0),
+    [rows],
+  );
+  const hasCharges = servicePct !== null || vatPct !== null;
 
   const preview = useMemo(() => {
     if (!attendees.data) return null;
@@ -183,6 +192,7 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
         itemType: r.itemType,
         extraMemberIds: r.extraMemberIds,
         customMemberIds: r.customMemberIds,
+        chargesExempt: !!r.chargesExempt,
       }));
     if (items.length === 0) return null;
     try {
@@ -222,6 +232,7 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
       itemType: r.itemType,
       extraMemberIds: r.extraMemberIds,
       customMemberIds: r.customMemberIds,
+      chargesExempt: !!r.chargesExempt,
       sortOrder: idx,
     }));
     const paymentFields =
@@ -557,6 +568,16 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
                       </Button>
                     </div>
 
+                    {hasCharges && (
+                      <label className="flex w-fit cursor-pointer items-center gap-2 pl-1 text-xs text-muted-foreground">
+                        <Checkbox
+                          checked={!!r.chargesExempt}
+                          onChange={() => updateRow(idx, { chargesExempt: !r.chargesExempt })}
+                        />
+                        ซื้อมาจากนอกร้าน (ไม่คิดค่าบริการ / VAT)
+                      </label>
+                    )}
+
                     {/* ── Extras picker (LIQUOR / BEER / MIXER) ── */}
                     {r.expanded && !isCustom && candidateExtras.length > 0 && (
                       <div className="ml-1 rounded-md border bg-muted/30 p-3">
@@ -659,11 +680,17 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
                   <span>ยอดรายการ</span>
                   <span className="font-mono tabular-nums">{formatBaht(total)}</span>
                 </div>
+                {exemptTotal > 0 && (
+                  <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>· ในนั้นซื้อนอกร้าน (ไม่คิด %)</span>
+                    <span className="font-mono tabular-nums">{formatBaht(exemptTotal)}</span>
+                  </div>
+                )}
                 {charges.serviceChargePercent > 0 && (
                   <div className="flex justify-between text-sm text-muted-foreground">
                     <span>+ ค่าบริการ {charges.serviceChargePercent}%</span>
                     <span className="font-mono tabular-nums">
-                      {formatBaht(Math.round((total * charges.serviceChargePercent) / 100))}
+                      {formatBaht(Math.round(((total - exemptTotal) * charges.serviceChargePercent) / 100))}
                     </span>
                   </div>
                 )}
@@ -672,9 +699,9 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
                     <span>+ VAT {charges.vatPercent}%</span>
                     <span className="font-mono tabular-nums">
                       {formatBaht(
-                        billGrandTotal(total, charges) -
+                        billGrandTotal(total, charges, exemptTotal) -
                           total -
-                          Math.round((total * charges.serviceChargePercent) / 100),
+                          Math.round(((total - exemptTotal) * charges.serviceChargePercent) / 100),
                       )}
                     </span>
                   </div>
@@ -683,7 +710,7 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
             )}
             <div className="flex items-center justify-between text-lg">
               <span className="font-semibold">รวม</span>
-              <span className="font-mono font-semibold tabular-nums">{formatBaht(billGrandTotal(total, charges))}</span>
+              <span className="font-mono font-semibold tabular-nums">{formatBaht(billGrandTotal(total, charges, exemptTotal))}</span>
             </div>
           </div>
 

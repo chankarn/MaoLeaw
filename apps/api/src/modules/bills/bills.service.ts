@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Prisma, prisma } from '@maoleaw/db';
 import {
   billGrandTotal,
+  sumExemptPrices,
   calculateBill,
   calculateMemberItemLines,
   sumItemPrices,
@@ -129,10 +130,11 @@ export class BillsService {
       itemType: it.itemType,
       extraMemberIds: it.extraMemberIds ?? [],
       customMemberIds: it.customMemberIds ?? [],
+      chargesExempt: it.chargesExempt ?? false,
     }));
     const charges = { serviceChargePercent: input.serviceChargePercent ?? 0, vatPercent: input.vatPercent ?? 0 };
     const { shares } = calculateBill(itemsForCalc, attendees, charges);
-    const total = billGrandTotal(sumItemPrices(itemsForCalc), charges);
+    const total = billGrandTotal(sumItemPrices(itemsForCalc), charges, sumExemptPrices(itemsForCalc));
 
     return prisma.$transaction(async (tx) => {
       const bill = await tx.bill.create({
@@ -155,6 +157,7 @@ export class BillsService {
               itemType: it.itemType,
               extraMemberIds: it.extraMemberIds ?? [],
               customMemberIds: it.customMemberIds ?? [],
+              chargesExempt: it.chargesExempt ?? false,
               sortOrder: it.sortOrder ?? idx,
             })),
           },
@@ -222,6 +225,7 @@ export class BillsService {
             itemType: it.itemType,
             extraMemberIds: it.extraMemberIds ?? [],
             customMemberIds: it.customMemberIds ?? [],
+            chargesExempt: it.chargesExempt ?? false,
             sortOrder: it.sortOrder ?? idx,
           })),
         });
@@ -248,7 +252,13 @@ export class BillsService {
 
   async calculatePreview(
     eventId: string,
-    items: { price: number; itemType: 'LIQUOR' | 'BEER' | 'MIXER' | 'SHARED' | 'CUSTOM'; extraMemberIds?: string[]; customMemberIds?: string[] }[],
+    items: {
+      price: number;
+      itemType: 'LIQUOR' | 'BEER' | 'MIXER' | 'SHARED' | 'CUSTOM';
+      extraMemberIds?: string[];
+      customMemberIds?: string[];
+      chargesExempt?: boolean;
+    }[],
     charges: CalcCharges = {},
   ) {
     const event = await prisma.event.findFirst({
@@ -269,6 +279,7 @@ export class BillsService {
         itemType: it.itemType,
         extraMemberIds: it.extraMemberIds ?? [],
         customMemberIds: it.customMemberIds ?? [],
+        chargesExempt: it.chargesExempt ?? false,
       })),
       attendees,
       charges,
@@ -612,6 +623,7 @@ export class BillsService {
         itemType: it.itemType,
         extraMemberIds: it.extraMemberIds,
         customMemberIds: it.customMemberIds,
+        chargesExempt: it.chargesExempt,
       })),
       attendees,
       memberId,
@@ -619,6 +631,7 @@ export class BillsService {
       name: itemNameById.get(line.itemId) ?? '',
       bucket: line.bucket,
       amount: line.amount,
+      chargesExempt: line.chargesExempt,
     }));
 
     const payment: MyBillDto['payment'] =

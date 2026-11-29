@@ -105,6 +105,8 @@ export interface MyBillDto {
     name: string;
     bucket: 'shared' | 'drink' | 'mixer';
     amount: number;
+    /** Bought outside the venue — no service charge / VAT. */
+    chargesExempt: boolean;
   }[];
   payment:
     | {

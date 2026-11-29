@@ -27,6 +27,8 @@ export interface CalcItem {
   itemType: BillItemType;
   extraMemberIds: string[];
   customMemberIds?: string[];
+  /** Bought outside the venue: split as usual, but no service charge / VAT on it. */
+  chargesExempt?: boolean;
 }
 
 export interface CalcAttendee {
@@ -65,11 +67,19 @@ export function applyCharges(subtotal: number, charges: CalcCharges = {}) {
   return { serviceAmount, vatAmount: total - subtotal - serviceAmount, total };
 }
 
-/** What the restaurant charges for the whole bill (items + service + VAT), rounded. */
-export function billGrandTotal(itemsTotal: number, charges: CalcCharges = {}) {
+/**
+ * What the whole bill comes to: items + service + VAT, rounded. `exemptTotal` is the part
+ * of `itemsTotal` bought outside the venue, which carries no charges.
+ */
+export function billGrandTotal(itemsTotal: number, charges: CalcCharges = {}, exemptTotal = 0) {
   const sc = charges.serviceChargePercent ?? 0;
   const vat = charges.vatPercent ?? 0;
-  return Math.round(itemsTotal * (1 + sc / 100) * (1 + vat / 100));
+  return Math.round((itemsTotal - exemptTotal) * (1 + sc / 100) * (1 + vat / 100)) + exemptTotal;
+}
+
+/** Sum of the prices of items bought outside the venue. */
+export function sumExemptPrices(items: CalcItem[]): number {
+  return items.reduce((sum, it) => sum + (it.chargesExempt ? it.price ?? 0 : 0), 0);
 }
 
 export interface BillCalculation {
@@ -86,6 +96,7 @@ export interface MemberItemLine {
   bucket: ShareBucket;
   /** This member's share of the item = ceil(price / eligibleCount). */
   amount: number;
+  chargesExempt: boolean;
 }
 
 /**
@@ -155,6 +166,9 @@ export function calculateBill(items: CalcItem[], attendees: CalcAttendee[], char
     });
   }
 
+  // Per member: the part of their subtotal that service charge / VAT apply to.
+  const chargeable = new Map<string, number>();
+
   // Which share-bucket field to credit per type.
   const bucketField: Record<ShareBucket, keyof Pick<CalcShare, 'sharedAmount' | 'drinkAmount' | 'mixerAmount'>> =
     { shared: 'sharedAmount', drink: 'drinkAmount', mixer: 'mixerAmount' };
@@ -176,7 +190,9 @@ export function calculateBill(items: CalcItem[], attendees: CalcAttendee[], char
     const key = bucketField[itemBucket(item.itemType)];
     for (const a of eligible) {
       const s = shares.get(a.memberId);
-      if (s) s[key] += per;
+      if (!s) continue;
+      s[key] += per;
+      if (!item.chargesExempt) chargeable.set(a.memberId, (chargeable.get(a.memberId) ?? 0) + per);
     }
   }
 
@@ -184,10 +200,10 @@ export function calculateBill(items: CalcItem[], attendees: CalcAttendee[], char
   const result: CalcShare[] = [];
   for (const s of shares.values()) {
     const subtotal = s.sharedAmount + s.drinkAmount + s.mixerAmount;
-    const c = applyCharges(subtotal, charges);
+    const c = applyCharges(chargeable.get(s.memberId) ?? 0, charges);
     s.serviceAmount = c.serviceAmount;
     s.vatAmount = c.vatAmount;
-    s.amount = c.total;
+    s.amount = subtotal + c.serviceAmount + c.vatAmount;
     total += s.amount;
     result.push(s);
   }
@@ -220,6 +236,7 @@ export function calculateMemberItemLines(
       itemId: item.id,
       bucket: itemBucket(item.itemType),
       amount: Math.ceil(item.price / eligible.length),
+      chargesExempt: !!item.chargesExempt,
     });
   }
   return lines;
