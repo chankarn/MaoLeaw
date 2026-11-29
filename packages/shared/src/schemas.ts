@@ -26,6 +26,10 @@ export type RegisterMemberInput = z.infer<typeof registerMemberSchema>;
 export const updateMemberSchema = registerMemberSchema.partial();
 export type UpdateMemberInput = z.infer<typeof updateMemberSchema>;
 
+/** LIFF reports whether the member has added the LINE OA (liff.getFriendship). */
+export const oaFriendSchema = z.object({ isFriend: z.boolean() });
+export type OaFriendInput = z.infer<typeof oaFriendSchema>;
+
 export const lineAuthSchema = z.object({
   idToken: z.string().min(10),
   accessToken: z.string().min(10).optional(),

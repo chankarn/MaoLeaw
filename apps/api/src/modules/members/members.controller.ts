@@ -1,10 +1,17 @@
 // File: apps/api/src/modules/members/members.controller.ts
-import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser, type JwtPayload } from '../../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
-import { registerMemberSchema, updateMemberSchema, type RegisterMemberInput, type UpdateMemberInput } from '@maoleaw/shared';
+import {
+  oaFriendSchema,
+  registerMemberSchema,
+  updateMemberSchema,
+  type OaFriendInput,
+  type RegisterMemberInput,
+  type UpdateMemberInput,
+} from '@maoleaw/shared';
 import { MembersService } from './members.service';
 
 @Controller('/members')
@@ -32,5 +39,12 @@ export class MembersController {
     @Body(new ZodValidationPipe(updateMemberSchema)) body: UpdateMemberInput,
   ) {
     return this.members.update(user.sub, body);
+  }
+
+  /** Whether this member has added the LINE OA — pushes can't reach them otherwise. */
+  @Put('/me/oa-friend')
+  @HttpCode(204)
+  async oaFriend(@CurrentUser() user: JwtPayload, @Body(new ZodValidationPipe(oaFriendSchema)) body: OaFriendInput) {
+    await this.members.setOaFriend(user.sub, body.isFriend);
   }
 }

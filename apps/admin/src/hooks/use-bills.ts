@@ -65,6 +65,8 @@ interface AdminBillDetail {
       lineDisplayName: string;
       linePictureUrl: string | null;
       isGuest: boolean;
+      /** Added the LINE OA? false = pushes can't reach them. */
+      oaFriend: boolean | null;
     };
   }>;
 }

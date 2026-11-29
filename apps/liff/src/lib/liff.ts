@@ -8,6 +8,8 @@ let liffInstance: Liff | null = null;
 export interface E2ELiffMock {
   idToken: string;
   profile: { userId: string; displayName: string; pictureUrl?: string };
+  /** Whether the fake user has added the LINE OA (default true). */
+  oaFriend?: boolean;
 }
 
 declare global {
@@ -31,6 +33,7 @@ function buildMockLiff(mock: E2ELiffMock): Liff {
     }),
     closeWindow: () => undefined,
     isInClient: () => false,
+    getFriendship: async () => ({ friendFlag: mock.oaFriend ?? true }),
   };
   return fake as unknown as Liff;
 }
@@ -62,6 +65,20 @@ export async function initLiff(): Promise<Liff> {
 
   liffInstance = liff;
   return liff;
+}
+
+/**
+ * Whether this user has added the LINE OA as a friend. Null when it can't be told
+ * (LINE Login channel not linked to the OA, or the call failed).
+ */
+export async function getOaFriendship(): Promise<boolean | null> {
+  try {
+    const liff = await initLiff();
+    const { friendFlag } = await liff.getFriendship();
+    return friendFlag;
+  } catch {
+    return null;
+  }
 }
 
 export async function getLiffProfile() {

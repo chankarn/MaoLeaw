@@ -18,6 +18,7 @@ import { isInLineClient } from '@/lib/liff';
 import { liffUrl } from '@/lib/links';
 import { billShareCard, billShareText } from '@/lib/share';
 import { ShareSheet } from '@/components/share-sheet';
+import { AddOaBanner } from '@/components/add-oa-banner';
 import { cn, formatBaht } from '@/lib/utils';
 
 export default function MyBillPage() {
@@ -145,6 +146,8 @@ export default function MyBillPage() {
           <h1 className="text-2xl font-bold leading-tight">{bill.name}</h1>
         </div>
       </header>
+
+      {!isPaid && <AddOaBanner reason="รับแจ้งเตือนเรื่องบิลนี้" className="mx-4 mt-4" />}
 
       {/* ─── Receipt card (with scallop top) ─── */}
       <section className="relative -mt-8 px-4">

@@ -134,6 +134,10 @@ model Member {
   // Walk-in added by an admin: no LINE account (lineUserId is a "guest:<uuid>" placeholder),
   // never receives pushes, settles in cash/transfer marked by the admin.
   isGuest         Boolean         @default(false)
+  // Whether the member has the LINE OA as a friend (pushes only reach friends).
+  // Reported by the LIFF app via liff.getFriendship(); null = never checked.
+  oaFriend          Boolean?
+  oaFriendCheckedAt DateTime?     @db.Timestamptz(6)
   createdAt       DateTime        @default(now()) @db.Timestamptz(6)
   updatedAt       DateTime        @updatedAt @db.Timestamptz(6)
 

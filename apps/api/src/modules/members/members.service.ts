@@ -62,6 +62,7 @@ export class MembersService {
         ...this.toDto(m),
         banned: m.banned,
         isGuest: m.isGuest,
+        oaFriend: m.oaFriend,
         createdAt: m.createdAt.toISOString(),
         totalEvents: m._count.submissions,
       })),
@@ -69,6 +70,10 @@ export class MembersService {
       limit: opts.limit,
       total,
     };
+  }
+
+  async setOaFriend(memberId: string, isFriend: boolean) {
+    await prisma.member.update({ where: { id: memberId }, data: { oaFriend: isFriend, oaFriendCheckedAt: new Date() } });
   }
 
   async setBanned(memberId: string, banned: boolean) {

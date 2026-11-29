@@ -12,6 +12,8 @@ interface AdminMemberRow {
   banned: boolean;
   /** Walk-in added by an admin, no LINE account. */
   isGuest: boolean;
+  /** Added the LINE OA? null = the member hasn't opened the app since this was tracked. */
+  oaFriend: boolean | null;
   totalEvents: number;
   createdAt: string;
 }

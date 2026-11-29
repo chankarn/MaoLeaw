@@ -114,6 +114,11 @@ export default function MembersPage() {
                             <p className="truncate text-[11px] text-muted-foreground">
                               {m.isGuest ? 'แขก · ไม่มี LINE' : `LINE: ${m.displayName}`}
                               {m.banned && <span className="ml-1 font-medium text-red-600 sm:hidden">· Banned</span>}
+                              {m.oaFriend === false && (
+                                <span className="ml-1 font-medium text-amber-700" title="ไม่ได้รับข้อความ LINE จากแอป (แจ้งบิล ทวงเงิน)">
+                                  · ยังไม่แอด OA
+                                </span>
+                              )}
                             </p>
                           </div>
                         </div>

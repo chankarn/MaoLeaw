@@ -385,6 +385,14 @@ export default function BillDetailPage() {
                         ) : (
                           <PushBadge status={s.pushStatus} onRetry={() => retry.mutate(s.id)} />
                         )}
+                        {!s.member.isGuest && s.member.oaFriend === false && (
+                          <span
+                            className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700"
+                            title="ยังไม่ได้แอดเพื่อน OA — ข้อความ LINE จะส่งไม่ถึง ให้แจ้งเองหรือส่งบิลเข้ากลุ่ม"
+                          >
+                            ยังไม่แอด OA
+                          </span>
+                        )}
                       </div>
                       <p className="mt-0.5 text-[11px] text-muted-foreground">
                         Shared {formatBaht(s.sharedAmount)} · Drink{' '}

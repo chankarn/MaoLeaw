@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BottomTab } from '@/components/bottom-tab';
 import { OutstandingCard } from '@/components/outstanding-card';
+import { AddOaBanner } from '@/components/add-oa-banner';
 import { DRINK_PREFERENCES, MAX_CUSTOM_NAME_LENGTH } from '@maoleaw/shared';
 import type { DrinkPreference } from '@maoleaw/shared';
 import { useMe } from '@/hooks/use-auth';
@@ -82,6 +83,7 @@ export default function ProfilePage() {
         </section>
 
         <div className="mt-6 px-4">
+          <AddOaBanner className="mb-3" />
           <OutstandingCard />
         </div>
 

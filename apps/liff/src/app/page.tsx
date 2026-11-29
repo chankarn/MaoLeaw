@@ -5,6 +5,7 @@ import { ArrowRight, Calendar, MapPin, Users } from 'lucide-react';
 import { BottomTab } from '@/components/bottom-tab';
 import { HeroHeader } from '@/components/hero-header';
 import { PendingSurveysCard } from '@/components/survey-banners';
+import { AddOaBanner } from '@/components/add-oa-banner';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { useActiveEvents } from '@/hooks/use-events';
@@ -21,6 +22,7 @@ export default function MainPage() {
     <>
       <main className="mx-auto max-w-[480px] pb-28">
         <HeroHeader subtitle="งานที่ใกล้ที่สุด" rightLabel="Upcoming" rightValue={totalCount} />
+        <AddOaBanner className="mx-4 mt-4" />
         <PendingSurveysCard />
 
         {/* Carousel */}

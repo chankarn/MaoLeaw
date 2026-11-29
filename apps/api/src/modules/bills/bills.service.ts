@@ -90,6 +90,7 @@ export class BillsService {
                 linePictureUrl: true,
                 lineUserId: true,
                 isGuest: true,
+                oaFriend: true,
               },
             },
           },
