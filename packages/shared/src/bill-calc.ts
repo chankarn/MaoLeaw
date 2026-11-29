@@ -6,7 +6,8 @@
 //       SHARED → all attendees
 //       LIQUOR → attendees with drinkChoice === 'LIQUOR'
 //       BEER   → attendees with drinkChoice === 'BEER'
-//       MIXER  → all alcohol drinkers (LIQUOR + BEER)
+//       MIXER  → liquor drinkers + non-drinkers (soda/ice/soft drinks go with spirits
+//                or are drunk on their own; beer drinkers don't use them) — 2026-11-29
 //       CUSTOM → exactly the members in `customMemberIds` (admin picks freely)
 //   - For LIQUOR/BEER/MIXER/SHARED, `extraMemberIds` unions with the default set.
 //   - For CUSTOM, `customMemberIds` IS the eligible set — no default, no extras.
@@ -69,7 +70,7 @@ export function eligibleMembersForItem(item: CalcItem, attendees: CalcAttendee[]
       case 'BEER':
         return attendees.filter((a) => a.drinkChoice === 'BEER');
       case 'MIXER':
-        return attendees.filter((a) => a.drinkChoice !== 'NONE');
+        return attendees.filter((a) => a.drinkChoice !== 'BEER');
     }
   }
 

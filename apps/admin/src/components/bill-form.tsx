@@ -46,7 +46,7 @@ function defaultMemberIdsForType(
     case 'BEER':
       return attendees.filter((a) => a.drinkChoice === 'BEER').map((a) => a.memberId);
     case 'MIXER':
-      return attendees.filter((a) => a.drinkChoice !== 'NONE').map((a) => a.memberId);
+      return attendees.filter((a) => a.drinkChoice !== 'BEER').map((a) => a.memberId);
   }
 }
 

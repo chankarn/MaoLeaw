@@ -314,7 +314,7 @@ Actions: [👁 View] (ดู events ที่เข้าร่วม) | [🚫 B
       base = attendees.filter(drink == 'beer')
       eligible = base ∪ attendees.filter(id in i.extraMemberIds)
     elif i.type == 'mixer':
-      base = attendees.filter(drink in ['liquor', 'beer'])
+      base = attendees.filter(drink in ['liquor', 'none'])   # 2026-11-29: was liquor+beer
       eligible = base ∪ attendees.filter(id in i.extraMemberIds)
     elif i.type == 'custom':
       eligible = attendees.filter(id in i.customMemberIds)   # admin เลือกเองทั้งหมด
@@ -323,8 +323,8 @@ Actions: [👁 View] (ดู events ที่เข้าร่วม) | [🚫 B
     perPerson_i = i.price / len(eligible)
     → add perPerson_i ให้คนใน eligible
 
-  → คนที่เลือก 'ไม่กินแอล' จ่ายเฉพาะ shared + custom items ที่ admin เลือกชื่อไว้
-    (เว้นแต่ admin จะ extraMemberIds เข้า liquor/beer/mixer เป็นรายตัว)
+  → คนที่เลือก 'ไม่กินแอล' จ่าย shared + mixer (โซดา/น้ำอัดลม/น้ำแข็ง) + custom items ที่ admin เลือกชื่อไว้
+  → คนกินเบียร์ไม่ร่วมหาร mixer (เว้นแต่ admin จะ extraMemberIds เพิ่มเข้าไปเป็นรายตัว)
 
 ปัดเศษ: round up ทศนิยม → ส่วนต่างเป็น "tip" ที่ admin/เจ้าภาพรับไป
 ```

@@ -48,22 +48,22 @@ describe('calculateBill', () => {
     expect(shares.find((s) => s.memberId === 'm4')?.drinkAmount).toBe(0);
   });
 
-  it('MIXER default = all alcohol drinkers (LIQUOR + BEER)', () => {
-    // m1, m2 (LIQUOR) + m3 (BEER) = 3 eligible; m4 (NONE) excluded
+  it('MIXER default = liquor drinkers + non-drinkers (not beer)', () => {
+    // m1, m2 (LIQUOR) + m4 (NONE) = 3 eligible; m3 (BEER) excluded
     const { shares } = calculateBill([item({ id: 'i1', price: 180, itemType: 'MIXER' })], attendees);
     expect(shares.find((s) => s.memberId === 'm1')?.mixerAmount).toBe(60);
     expect(shares.find((s) => s.memberId === 'm2')?.mixerAmount).toBe(60);
-    expect(shares.find((s) => s.memberId === 'm3')?.mixerAmount).toBe(60);
-    expect(shares.find((s) => s.memberId === 'm4')?.mixerAmount).toBe(0);
+    expect(shares.find((s) => s.memberId === 'm3')?.mixerAmount).toBe(0);
+    expect(shares.find((s) => s.memberId === 'm4')?.mixerAmount).toBe(60);
   });
 
-  it('extraMemberIds adds a NONE drinker to a MIXER item', () => {
-    // Pull m4 (NONE) into the mixer split → 4 eligible
+  it('extraMemberIds adds a beer drinker to a MIXER item', () => {
+    // Pull m3 (BEER) into the mixer split → 4 eligible
     const { shares } = calculateBill(
-      [item({ id: 'i1', price: 200, itemType: 'MIXER', extraMemberIds: ['m4'] })],
+      [item({ id: 'i1', price: 200, itemType: 'MIXER', extraMemberIds: ['m3'] })],
       attendees,
     );
-    expect(shares.find((s) => s.memberId === 'm4')?.mixerAmount).toBe(50);
+    expect(shares.find((s) => s.memberId === 'm3')?.mixerAmount).toBe(50);
     expect(shares.find((s) => s.memberId === 'm1')?.mixerAmount).toBe(50);
   });
 
@@ -166,12 +166,12 @@ describe('calculateBill', () => {
     //   food 1200 SHARED                        → ceil(1200/4)=300 each
     //   whisky 700 LIQUOR                       → ceil(700/2)=350 for m1, m2
     //   beer 360 BEER                           → 360 for m3
-    //   soda 180 MIXER + extras=[m4]            → m1,m2,m3,m4 each ceil(180/4)=45
+    //   soda 180 MIXER + extras=[m3]            → m1,m2,m4 (default) + m3 each ceil(180/4)=45
     const items: CalcItem[] = [
       item({ id: 'food', price: 1200, itemType: 'SHARED' }),
       item({ id: 'whisky', price: 700, itemType: 'LIQUOR' }),
       item({ id: 'beer', price: 360, itemType: 'BEER' }),
-      item({ id: 'soda', price: 180, itemType: 'MIXER', extraMemberIds: ['m4'] }),
+      item({ id: 'soda', price: 180, itemType: 'MIXER', extraMemberIds: ['m3'] }),
     ];
     const { shares } = calculateBill(items, attendees);
     const m1 = shares.find((s) => s.memberId === 'm1')!;
@@ -195,17 +195,19 @@ describe('calculateMemberItemLines', () => {
   ];
 
   it('lists only items the member pays into', () => {
-    // m3 = BEER drinker → SHARED (all) + BEER + MIXER, NOT liquor.
+    // m3 = BEER drinker → SHARED (all) + BEER only — no liquor, no mixer.
     const lines = calculateMemberItemLines(items, attendees, 'm3');
     const ids = lines.map((l) => l.itemId).sort();
-    expect(ids).toEqual(['beer', 'food', 'mixer']);
+    expect(ids).toEqual(['beer', 'food']);
   });
 
   it('each line is the member share = ceil(price / eligible)', () => {
     const lines = calculateMemberItemLines(items, attendees, 'm3');
     expect(lines.find((l) => l.itemId === 'food')?.amount).toBe(100); // 400/4
     expect(lines.find((l) => l.itemId === 'beer')?.amount).toBe(200); // 200/1
-    expect(lines.find((l) => l.itemId === 'mixer')?.amount).toBe(40); // 120/3
+    expect(lines.find((l) => l.itemId === 'mixer')).toBeUndefined(); // beer drinkers skip mixers
+    const none = calculateMemberItemLines(items, attendees, 'm4'); // non-drinker
+    expect(none.find((l) => l.itemId === 'mixer')?.amount).toBe(40); // 120/3 (m1, m2, m4)
   });
 
   it('tags each line with its display bucket', () => {
