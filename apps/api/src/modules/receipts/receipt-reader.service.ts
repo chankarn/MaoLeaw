@@ -22,6 +22,8 @@ const RESPONSE_SCHEMA = {
   properties: {
     readable: { type: 'BOOLEAN', description: 'false if the photo is not a legible receipt' },
     receiptTotal: { type: 'NUMBER', nullable: true, description: 'grand total printed on the receipt' },
+    serviceChargePercent: { type: 'NUMBER', nullable: true, description: 'service charge % added on top, e.g. 10' },
+    vatPercent: { type: 'NUMBER', nullable: true, description: 'VAT % added on top of the prices, e.g. 7; null if prices already include VAT' },
     items: {
       type: 'ARRAY',
       items: {
@@ -59,11 +61,13 @@ function buildPrompt(examples: { name: string; itemType: string }[], imageCount:
     '  BEER   = beer of any brand (Leo/ลีโอ, Chang/ช้าง, Singha/สิงห์, Heineken, tower/ทาวเวอร์, draft).',
     '  LIQUOR = spirits/whisky/rum/wine/soju/sake, bottles or shots (Regency, หงส์ทอง, แสงโสม, Black Label, เบลนด์).',
     '  MIXER  = drink mixers and ice: soda, ice/น้ำแข็ง, Coke/Pepsi/Sprite, tonic, juice for mixing, mixer sets.',
-    '  SHARED = food, snacks, water/soft drinks for the table, service charge, VAT, anything else.',
+    '  SHARED = food, snacks, water/soft drinks for the table, anything else.',
     '- confident: false when the line is ambiguous (combo/promo sets mixing food and drinks, unreadable codes).',
     '',
     'Do NOT include subtotal, grand total, cash received, change, or payment lines.',
-    'Include service charge and VAT as their own SHARED lines when printed.',
+    'Do NOT list service charge or VAT as items. Instead set serviceChargePercent (e.g. 10) when a service',
+    'charge is added, and vatPercent (e.g. 7) when VAT is added ON TOP of the prices ("VAT 7%", "Exclude VAT").',
+    'If the receipt says prices include VAT (ราคารวม VAT / VAT included), set vatPercent to null.',
     'A bill-level discount goes in as its own line with a NEGATIVE price.',
     'receiptTotal: the final amount to pay (summed over distinct receipts if there are several), or null if any is not visible.',
   ];

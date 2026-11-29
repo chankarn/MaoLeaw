@@ -6,6 +6,8 @@ import {
   sumItemPrices,
   type CalcAttendee,
   type CalcItem,
+  applyCharges,
+  billGrandTotal,
 } from './bill-calc';
 
 const attendees: CalcAttendee[] = [
@@ -256,5 +258,42 @@ describe('sumItemPrices', () => {
         { id: 'b', price: 50, itemType: 'BEER', extraMemberIds: [] },
       ]),
     ).toBe(150);
+  });
+});
+
+describe('service charge and VAT', () => {
+  it('applies Thai-receipt style: service on subtotal, VAT on subtotal + service', () => {
+    // 400 → +10% = 440 → +7% = 470.8 → 471
+    expect(applyCharges(400, { serviceChargePercent: 10, vatPercent: 7 })).toEqual({ serviceAmount: 40, vatAmount: 31, total: 471 });
+  });
+
+  it('service only / VAT only / none', () => {
+    expect(applyCharges(496, { serviceChargePercent: 10 })).toEqual({ serviceAmount: 50, vatAmount: 0, total: 546 }); // 545.6
+    expect(applyCharges(100, { vatPercent: 7 })).toEqual({ serviceAmount: 0, vatAmount: 7, total: 107 });
+    expect(applyCharges(250)).toEqual({ serviceAmount: 0, vatAmount: 0, total: 250 });
+    expect(applyCharges(0, { serviceChargePercent: 10, vatPercent: 7 })).toEqual({ serviceAmount: 0, vatAmount: 0, total: 0 });
+  });
+
+  it('charges each person in proportion to their own subtotal', () => {
+    const charges = { serviceChargePercent: 10, vatPercent: 7 };
+    const { shares, total } = calculateBill(
+      [item({ id: 'food', price: 400, itemType: 'SHARED' }), item({ id: 'whisky', price: 1000, itemType: 'LIQUOR' })],
+      attendees, // m1, m2 LIQUOR; m3 BEER; m4 NONE
+      charges,
+    );
+    const m1 = shares.find((s) => s.memberId === 'm1')!; // 100 + 500 = 600 → 706.2 → 707
+    const m4 = shares.find((s) => s.memberId === 'm4')!; // 100 → 117.7 → 118
+    expect(m1).toMatchObject({ sharedAmount: 100, drinkAmount: 500, serviceAmount: 60, vatAmount: 47, amount: 707 });
+    expect(m4).toMatchObject({ sharedAmount: 100, drinkAmount: 0, serviceAmount: 10, vatAmount: 8, amount: 118 });
+    for (const s of shares) {
+      expect(s.amount).toBe(s.sharedAmount + s.drinkAmount + s.mixerAmount + s.serviceAmount + s.vatAmount);
+    }
+    // Collected never falls short of what the restaurant charges.
+    expect(total).toBeGreaterThanOrEqual(billGrandTotal(1400, charges)); // 1647.8 → 1648
+  });
+
+  it('billGrandTotal matches the receipt', () => {
+    // From a real receipt: items 31,260 · service 10% 3,126 · VAT 7% 2,407 → 36,793
+    expect(billGrandTotal(31260, { serviceChargePercent: 10, vatPercent: 7 })).toBe(36793);
   });
 });

@@ -191,7 +191,11 @@ model Bill {
   eventId           String      @unique @db.Uuid
   name              String
   status            BillStatus  @default(DRAFT)
+  // What the restaurant charges: items + service charge + VAT (rounded)
   totalAmount       Int         @default(0)
+  // Applied to each person's subtotal (Thai receipt style: VAT on subtotal + service)
+  serviceChargePercent Float    @default(0)
+  vatPercent           Float    @default(0)
   paymentType       PaymentType @default(PROMPTPAY)
   promptpayId       String?     @db.VarChar(15)
   bankCode          BankCode?
@@ -237,6 +241,8 @@ model BillShare {
   sharedAmount      Int                @default(0)
   drinkAmount       Int                @default(0)
   mixerAmount       Int                @default(0)
+  serviceAmount     Int                @default(0)
+  vatAmount         Int                @default(0)
   paymentStatus     PaymentStatus      @default(PENDING)
   claimedAt         DateTime?          @db.Timestamptz(6)
   claimNote         String?

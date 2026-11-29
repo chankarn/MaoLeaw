@@ -33,6 +33,8 @@ export default function EditBillPage() {
         bankCode: data.bankCode as import('@maoleaw/shared').BankCode | null,
         bankAccountNumber: data.bankAccountNumber,
         bankAccountName: data.bankAccountName,
+        serviceChargePercent: data.serviceChargePercent,
+        vatPercent: data.vatPercent,
         items: data.items.map((it) => ({
           name: it.name,
           price: it.price,

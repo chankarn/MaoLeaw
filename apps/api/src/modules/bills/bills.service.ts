@@ -3,9 +3,11 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { ConfigService } from '@nestjs/config';
 import { Prisma, prisma } from '@maoleaw/db';
 import {
+  billGrandTotal,
   calculateBill,
   calculateMemberItemLines,
   sumItemPrices,
+  type CalcCharges,
   type BankCode,
   type CalcAttendee,
   type ClaimResultDto,
@@ -128,8 +130,9 @@ export class BillsService {
       extraMemberIds: it.extraMemberIds ?? [],
       customMemberIds: it.customMemberIds ?? [],
     }));
-    const { shares } = calculateBill(itemsForCalc, attendees);
-    const total = sumItemPrices(itemsForCalc);
+    const charges = { serviceChargePercent: input.serviceChargePercent ?? 0, vatPercent: input.vatPercent ?? 0 };
+    const { shares } = calculateBill(itemsForCalc, attendees, charges);
+    const total = billGrandTotal(sumItemPrices(itemsForCalc), charges);
 
     return prisma.$transaction(async (tx) => {
       const bill = await tx.bill.create({
@@ -138,6 +141,7 @@ export class BillsService {
           name: input.name,
           status: 'DRAFT',
           totalAmount: total,
+          ...charges,
           paymentType: input.paymentType,
           promptpayId: input.paymentType === 'PROMPTPAY' ? input.promptpayId : null,
           bankCode: input.paymentType === 'BANK' ? (input.bankCode as BankCode) : null,
@@ -161,6 +165,8 @@ export class BillsService {
               sharedAmount: s.sharedAmount,
               drinkAmount: s.drinkAmount,
               mixerAmount: s.mixerAmount,
+              serviceAmount: s.serviceAmount,
+              vatAmount: s.vatAmount,
             })),
           },
         },
@@ -183,6 +189,8 @@ export class BillsService {
       // Update scalar fields (name + payment) if provided
       const scalarPatch: Record<string, unknown> = {};
       if (input.name !== undefined) scalarPatch.name = input.name;
+      if (input.serviceChargePercent !== undefined) scalarPatch.serviceChargePercent = input.serviceChargePercent;
+      if (input.vatPercent !== undefined) scalarPatch.vatPercent = input.vatPercent;
       if (input.paymentType !== undefined) {
         scalarPatch.paymentType = input.paymentType;
         if (input.paymentType === 'PROMPTPAY') {
@@ -204,24 +212,8 @@ export class BillsService {
         const attendeeIds = new Set(bill.event.submissions.map((s) => s.memberId));
         validateItemMembers(input.items, attendeeIds);
 
-        // Replace items + recompute shares.
+        // Replace items; shares are rebuilt below.
         await tx.billItem.deleteMany({ where: { billId } });
-        await tx.billShare.deleteMany({ where: { billId } });
-
-        const attendees: CalcAttendee[] = bill.event.submissions.map((s) => ({
-          memberId: s.memberId,
-          drinkChoice: s.drinkChoice,
-        }));
-        const itemsForCalc = input.items.map((it, idx) => ({
-          id: `tmp-${idx}`,
-          price: it.price,
-          itemType: it.itemType,
-          extraMemberIds: it.extraMemberIds ?? [],
-          customMemberIds: it.customMemberIds ?? [],
-        }));
-        const { shares } = calculateBill(itemsForCalc, attendees);
-        const total = sumItemPrices(itemsForCalc);
-
         await tx.billItem.createMany({
           data: input.items.map((it, idx) => ({
             billId,
@@ -233,17 +225,10 @@ export class BillsService {
             sortOrder: it.sortOrder ?? idx,
           })),
         });
-        await tx.billShare.createMany({
-          data: shares.map((s) => ({
-            billId,
-            memberId: s.memberId,
-            amount: s.amount,
-            sharedAmount: s.sharedAmount,
-            drinkAmount: s.drinkAmount,
-            mixerAmount: s.mixerAmount,
-          })),
-        });
-        await tx.bill.update({ where: { id: billId }, data: { totalAmount: total } });
+      }
+      // Items or service/VAT changed → rebuild shares and the bill total.
+      if (input.items || input.serviceChargePercent !== undefined || input.vatPercent !== undefined) {
+        await recomputeDraftShares(tx, billId);
       }
 
       return tx.bill.findUniqueOrThrow({ where: { id: billId }, include: { items: true, shares: true } });
@@ -264,6 +249,7 @@ export class BillsService {
   async calculatePreview(
     eventId: string,
     items: { price: number; itemType: 'LIQUOR' | 'BEER' | 'MIXER' | 'SHARED' | 'CUSTOM'; extraMemberIds?: string[]; customMemberIds?: string[] }[],
+    charges: CalcCharges = {},
   ) {
     const event = await prisma.event.findFirst({
       where: { id: eventId, deletedAt: null },
@@ -285,6 +271,7 @@ export class BillsService {
         customMemberIds: it.customMemberIds ?? [],
       })),
       attendees,
+      charges,
     );
   }
 
@@ -656,12 +643,21 @@ export class BillsService {
           };
 
     return {
-      bill: { id: bill.id, name: bill.name, status: bill.status, totalAmount: bill.totalAmount },
+      bill: {
+        id: bill.id,
+        name: bill.name,
+        status: bill.status,
+        totalAmount: bill.totalAmount,
+        serviceChargePercent: bill.serviceChargePercent,
+        vatPercent: bill.vatPercent,
+      },
       myShare: {
         amount: share.amount,
         sharedAmount: share.sharedAmount,
         drinkAmount: share.drinkAmount,
         mixerAmount: share.mixerAmount,
+        serviceAmount: share.serviceAmount,
+        vatAmount: share.vatAmount,
         paymentStatus: share.paymentStatus,
         paidAt: share.paidAt?.toISOString() ?? null,
         claimedAt: share.claimedAt?.toISOString() ?? null,

@@ -18,6 +18,9 @@ export interface ReceiptReadResult {
   items: ReceiptRow[];
   /** Total printed on the receipt, when the model could read it. */
   receiptTotal: number | null;
+  /** Service charge / VAT % added on top of the items (null = not on the receipt). */
+  serviceChargePercent: number | null;
+  vatPercent: number | null;
   warnings: string[];
 }
 
@@ -27,6 +30,8 @@ const MAX_NAME = 100;
 const rawSchema = z.object({
   readable: z.boolean().optional(),
   receiptTotal: z.number().nullable().optional(),
+  serviceChargePercent: z.number().nullable().optional(),
+  vatPercent: z.number().nullable().optional(),
   items: z
     .array(
       z.object({
@@ -41,6 +46,16 @@ const rawSchema = z.object({
 
 const TYPES: readonly ReceiptItemType[] = ['LIQUOR', 'BEER', 'MIXER', 'SHARED'];
 
+/** Lines that are charges, not things anyone ordered (safety net if the model lists them). */
+const SERVICE_LINE = /service|svc|ค่าบริการ|เซอร์วิส/i;
+const VAT_LINE = /\bvat\b|ภาษี|v\.a\.t/i;
+
+/** A sane % (0 < p ≤ 30), rounded to 2 decimals; anything else → null. */
+function percent(p: number | null | undefined): number | null {
+  if (typeof p !== 'number' || !Number.isFinite(p) || p <= 0 || p > 30) return null;
+  return Math.round(p * 100) / 100;
+}
+
 function baht(n: number) {
   return `฿${n.toLocaleString('th-TH')}`;
 }
@@ -48,7 +63,7 @@ function baht(n: number) {
 export function parseReceipt(raw: unknown): ReceiptReadResult {
   const parsed = rawSchema.safeParse(raw);
   if (!parsed.success) {
-    return { items: [], receiptTotal: null, warnings: ['AI ตอบกลับมาในรูปแบบที่อ่านไม่ได้ ลองถ่ายใหม่'] };
+    return { items: [], receiptTotal: null, serviceChargePercent: null, vatPercent: null, warnings: ['AI ตอบกลับมาในรูปแบบที่อ่านไม่ได้ ลองถ่ายใหม่'] };
   }
   const data = parsed.data;
   const warnings: string[] = [];
@@ -56,11 +71,22 @@ export function parseReceipt(raw: unknown): ReceiptReadResult {
   if (data.readable === false) warnings.push('รูปไม่ชัด หรือไม่ใช่ใบเสร็จ — ตรวจรายการให้ดี');
 
   let discount = 0;
+  let serviceLine = 0;
+  let vatLine = 0;
   const items: ReceiptRow[] = [];
   for (const it of data.items) {
     const name = it.name.trim().slice(0, MAX_NAME);
     if (!name || !Number.isFinite(it.price)) continue;
     const price = Math.round(it.price);
+    // Charges become a % on each person's share, never an item split equally.
+    if (price > 0 && SERVICE_LINE.test(name)) {
+      serviceLine += price;
+      continue;
+    }
+    if (price > 0 && VAT_LINE.test(name)) {
+      vatLine += price;
+      continue;
+    }
     if (price < 0) {
       // Bill items can't be negative — leave bill-level discounts to the admin.
       discount += -price;
@@ -89,11 +115,23 @@ export function parseReceipt(raw: unknown): ReceiptReadResult {
       ? Math.round(data.receiptTotal)
       : null;
   const sum = items.reduce((s, i) => s + i.price, 0);
+
+  // Prefer the model's %; otherwise derive it from charge lines it listed anyway.
+  const serviceChargePercent = percent(data.serviceChargePercent) ?? (sum > 0 ? percent((serviceLine / sum) * 100) : null);
+  const serviceAmount = (sum * (serviceChargePercent ?? 0)) / 100;
+  const vatPercent = percent(data.vatPercent) ?? (sum > 0 ? percent((vatLine / (sum + serviceAmount)) * 100) : null);
+  if (serviceChargePercent || vatPercent) {
+    warnings.push(
+      `ตั้ง${serviceChargePercent ? ` ค่าบริการ ${serviceChargePercent}%` : ''}${vatPercent ? ` VAT ${vatPercent}%` : ''} ให้แล้ว — คิดตามยอดของแต่ละคน`,
+    );
+  }
+
   // Rounding each line can drift a baht or two; only flag real gaps.
-  if (receiptTotal !== null && Math.abs(sum - discount - receiptTotal) > Math.max(2, items.length)) {
-    warnings.push(`ยอดรวมรายการ ${baht(sum)} ไม่ตรงกับยอดในใบเสร็จ ${baht(receiptTotal)} — เช็คว่าอ่านครบไหม`);
+  const expected = (sum - discount) * (1 + (serviceChargePercent ?? 0) / 100) * (1 + (vatPercent ?? 0) / 100);
+  if (receiptTotal !== null && Math.abs(expected - receiptTotal) > Math.max(2, items.length)) {
+    warnings.push(`ยอดรวมรายการ ${baht(Math.round(expected))} ไม่ตรงกับยอดในใบเสร็จ ${baht(receiptTotal)} — เช็คว่าอ่านครบไหม`);
   }
   if (items.length === 0) warnings.push('อ่านรายการจากรูปไม่ได้เลย ลองถ่ายให้ชัดขึ้น หรือกรอกเอง');
 
-  return { items, receiptTotal, warnings };
+  return { items, receiptTotal, serviceChargePercent, vatPercent, warnings };
 }

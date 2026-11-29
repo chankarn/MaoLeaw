@@ -77,12 +77,21 @@ export interface EventDetailDto {
 }
 
 export interface MyBillDto {
-  bill: { id: string; name: string; status: BillStatus; totalAmount: number };
+  bill: {
+    id: string;
+    name: string;
+    status: BillStatus;
+    totalAmount: number;
+    serviceChargePercent: number;
+    vatPercent: number;
+  };
   myShare: {
     amount: number;
     sharedAmount: number;
     drinkAmount: number;
     mixerAmount: number;
+    serviceAmount: number;
+    vatAmount: number;
     paymentStatus: PaymentStatus;
     paidAt: string | null;
     claimedAt: string | null;

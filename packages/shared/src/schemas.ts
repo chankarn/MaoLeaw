@@ -113,11 +113,16 @@ const billPaymentSchema = z.discriminatedUnion('paymentType', [
   }),
 ]);
 
+/** Service charge / VAT as a % of each person's subtotal (0 = none). */
+export const chargePercentSchema = z.number().min(0).max(30);
+
 export const createBillSchema = z
   .object({
     eventId: z.string().uuid(),
     name: z.string().trim().min(1).max(MAX_BILL_NAME_LENGTH),
     items: z.array(billItemInputSchema).min(1, 'ต้องมีอย่างน้อย 1 รายการ'),
+    serviceChargePercent: chargePercentSchema.default(0),
+    vatPercent: chargePercentSchema.default(0),
   })
   .and(billPaymentSchema);
 export type CreateBillInput = z.infer<typeof createBillSchema>;
@@ -125,6 +130,8 @@ export type CreateBillInput = z.infer<typeof createBillSchema>;
 export const updateBillSchema = z.object({
   name: z.string().trim().min(1).max(MAX_BILL_NAME_LENGTH).optional(),
   items: z.array(billItemInputSchema).min(1).optional(),
+  serviceChargePercent: chargePercentSchema.optional(),
+  vatPercent: chargePercentSchema.optional(),
   paymentType: paymentTypeSchema.optional(),
   promptpayId: promptpayIdSchema.optional(),
   bankCode: bankCodeSchema.optional(),

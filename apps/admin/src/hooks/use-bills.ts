@@ -28,6 +28,8 @@ interface AdminBillDetail {
   bankCode: string | null;
   bankAccountNumber: string | null;
   bankAccountName: string | null;
+  serviceChargePercent: number;
+  vatPercent: number;
   sentAt: string | null;
   /** When the automatic reminder goes out (null = feature off / not sent). */
   autoRemindDueAt: string | null;
@@ -49,6 +51,8 @@ interface AdminBillDetail {
     sharedAmount: number;
     drinkAmount: number;
     mixerAmount: number;
+    serviceAmount: number;
+    vatAmount: number;
     paymentStatus: 'PENDING' | 'CLAIMED' | 'PAID';
     claimedAt: string | null;
     claimNote: string | null;
@@ -237,6 +241,8 @@ export function fetchLineQuota() {
 export interface ReceiptReadResult {
   items: { name: string; price: number; itemType: 'LIQUOR' | 'BEER' | 'MIXER' | 'SHARED'; confident: boolean }[];
   receiptTotal: number | null;
+  serviceChargePercent: number | null;
+  vatPercent: number | null;
   warnings: string[];
 }
 

@@ -398,6 +398,7 @@ export default function BillDetailPage() {
                         Shared {formatBaht(s.sharedAmount)} · Drink{' '}
                         {formatBaht(s.drinkAmount)}
                         {s.mixerAmount > 0 && <> · Mixer {formatBaht(s.mixerAmount)}</>}
+                        {s.serviceAmount + s.vatAmount > 0 && <> · SC+VAT {formatBaht(s.serviceAmount + s.vatAmount)}</>}
                       </p>
                       <SlipInfo billId={id} share={s} />
                       {s.claimNote && (
@@ -479,6 +480,13 @@ export default function BillDetailPage() {
                   </li>
                 ))}
               </ul>
+              {(bill.serviceChargePercent > 0 || bill.vatPercent > 0) && (
+                <div className="space-y-1 border-t p-3 text-sm text-muted-foreground">
+                  {bill.serviceChargePercent > 0 && <p>+ ค่าบริการ {bill.serviceChargePercent}%</p>}
+                  {bill.vatPercent > 0 && <p>+ VAT {bill.vatPercent}%</p>}
+                  <p className="text-xs">คิดจากยอดของแต่ละคน</p>
+                </div>
+              )}
               <div className="flex items-center justify-between border-t bg-amber-50/60 p-3 text-base font-semibold">
                 <span>รวม</span>
                 <span className="font-mono tabular-nums text-primary">

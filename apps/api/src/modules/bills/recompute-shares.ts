@@ -1,5 +1,5 @@
 import type { Prisma } from '@maoleaw/db';
-import { calculateBill, type CalcAttendee } from '@maoleaw/shared';
+import { billGrandTotal, calculateBill, sumItemPrices, type CalcAttendee } from '@maoleaw/shared';
 
 /**
  * Rebuild a DRAFT bill's shares from its stored items + the event's current submissions.
@@ -17,16 +17,16 @@ export async function recomputeDraftShares(tx: Prisma.TransactionClient, billId:
     memberId: s.memberId,
     drinkChoice: s.drinkChoice,
   }));
-  const { shares } = calculateBill(
-    bill.items.map((it) => ({
-      id: it.id,
-      price: it.price,
-      itemType: it.itemType,
-      extraMemberIds: it.extraMemberIds,
-      customMemberIds: it.customMemberIds,
-    })),
-    attendees,
-  );
+  const items = bill.items.map((it) => ({
+    id: it.id,
+    price: it.price,
+    itemType: it.itemType,
+    extraMemberIds: it.extraMemberIds,
+    customMemberIds: it.customMemberIds,
+  }));
+  const charges = { serviceChargePercent: bill.serviceChargePercent, vatPercent: bill.vatPercent };
+  const { shares } = calculateBill(items, attendees, charges);
+  await tx.bill.update({ where: { id: billId }, data: { totalAmount: billGrandTotal(sumItemPrices(items), charges) } });
 
   await tx.billShare.deleteMany({ where: { billId } });
   await tx.billShare.createMany({
@@ -37,6 +37,8 @@ export async function recomputeDraftShares(tx: Prisma.TransactionClient, billId:
       sharedAmount: s.sharedAmount,
       drinkAmount: s.drinkAmount,
       mixerAmount: s.mixerAmount,
+      serviceAmount: s.serviceAmount,
+      vatAmount: s.vatAmount,
     })),
   });
 }

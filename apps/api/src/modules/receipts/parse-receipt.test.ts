@@ -62,3 +62,35 @@ describe('parseReceipt', () => {
     expect(parseReceipt({ items: [{ name: 1 }] }).warnings[0]).toMatch(/อ่านไม่ได้/);
   });
 });
+
+describe('parseReceipt — service charge and VAT', () => {
+  const food = { name: 'หมูกระทะ', price: 1000, itemType: 'SHARED', confident: true };
+
+  it('takes the percentages the model reports', () => {
+    const r = parseReceipt({ items: [food], serviceChargePercent: 10, vatPercent: 7, receiptTotal: 1177 });
+    expect(r).toMatchObject({ serviceChargePercent: 10, vatPercent: 7 });
+    expect(r.items).toHaveLength(1);
+    expect(r.warnings.some((w) => w.includes('ไม่ตรง'))).toBe(false);
+  });
+
+  it('turns listed charge lines into percentages instead of items', () => {
+    const r = parseReceipt({
+      items: [
+        food,
+        { name: 'Service charge 10%', price: 100, itemType: 'SHARED', confident: true },
+        { name: 'Exclude VAT 7%', price: 77, itemType: 'SHARED', confident: true },
+      ],
+      receiptTotal: 1177,
+    });
+    expect(r.items.map((i) => i.name)).toEqual(['หมูกระทะ']);
+    expect(r).toMatchObject({ serviceChargePercent: 10, vatPercent: 7 });
+    expect(r.warnings.some((w) => w.includes('ไม่ตรง'))).toBe(false);
+  });
+
+  it('ignores nonsense percentages', () => {
+    expect(parseReceipt({ items: [food], serviceChargePercent: 0, vatPercent: 70 })).toMatchObject({
+      serviceChargePercent: null,
+      vatPercent: null,
+    });
+  });
+});

@@ -13,6 +13,9 @@
 //   - For CUSTOM, `customMemberIds` IS the eligible set — no default, no extras.
 //   - If the final eligible set is empty, the item is skipped and a warning is emitted.
 //   - Per-person amount uses Math.ceil so any rounding surplus favors the collector.
+//   - Service charge and VAT (bill-level %) are applied to each person's own subtotal,
+//     Thai-receipt style: service on the subtotal, VAT on subtotal + service. So each
+//     person pays charges in proportion to what they had, not an equal slice.
 //
 // Money is stored as integer baht (no decimals). Inputs that violate this contract throw.
 
@@ -37,6 +40,36 @@ export interface CalcShare {
   sharedAmount: number;
   drinkAmount: number;
   mixerAmount: number;
+  serviceAmount: number;
+  vatAmount: number;
+}
+
+/** Bill-level percentages applied on top of each person's subtotal. */
+export interface CalcCharges {
+  serviceChargePercent?: number;
+  vatPercent?: number;
+}
+
+/**
+ * Service charge + VAT on one subtotal, rounded so subtotal + service + vat is a whole
+ * baht amount ≥ the exact figure (ceil, like the item split).
+ */
+export function applyCharges(subtotal: number, charges: CalcCharges = {}) {
+  const sc = charges.serviceChargePercent ?? 0;
+  const vat = charges.vatPercent ?? 0;
+  if (subtotal <= 0 || (sc <= 0 && vat <= 0)) return { serviceAmount: 0, vatAmount: 0, total: subtotal };
+  const service = (subtotal * sc) / 100;
+  const exact = (subtotal + service) * (1 + vat / 100);
+  const total = Math.ceil(exact - 1e-9);
+  const serviceAmount = vat > 0 ? Math.round(service) : total - subtotal;
+  return { serviceAmount, vatAmount: total - subtotal - serviceAmount, total };
+}
+
+/** What the restaurant charges for the whole bill (items + service + VAT), rounded. */
+export function billGrandTotal(itemsTotal: number, charges: CalcCharges = {}) {
+  const sc = charges.serviceChargePercent ?? 0;
+  const vat = charges.vatPercent ?? 0;
+  return Math.round(itemsTotal * (1 + sc / 100) * (1 + vat / 100));
 }
 
 export interface BillCalculation {
@@ -97,7 +130,7 @@ export function itemBucket(type: BillItemType): ShareBucket {
 /**
  * Compute per-attendee bill shares.
  */
-export function calculateBill(items: CalcItem[], attendees: CalcAttendee[]): BillCalculation {
+export function calculateBill(items: CalcItem[], attendees: CalcAttendee[], charges: CalcCharges = {}): BillCalculation {
   const warnings: string[] = [];
 
   if (attendees.length === 0) {
@@ -117,6 +150,8 @@ export function calculateBill(items: CalcItem[], attendees: CalcAttendee[]): Bil
       sharedAmount: 0,
       drinkAmount: 0,
       mixerAmount: 0,
+      serviceAmount: 0,
+      vatAmount: 0,
     });
   }
 
@@ -148,7 +183,11 @@ export function calculateBill(items: CalcItem[], attendees: CalcAttendee[]): Bil
   let total = 0;
   const result: CalcShare[] = [];
   for (const s of shares.values()) {
-    s.amount = s.sharedAmount + s.drinkAmount + s.mixerAmount;
+    const subtotal = s.sharedAmount + s.drinkAmount + s.mixerAmount;
+    const c = applyCharges(subtotal, charges);
+    s.serviceAmount = c.serviceAmount;
+    s.vatAmount = c.vatAmount;
+    s.amount = c.total;
     total += s.amount;
     result.push(s);
   }

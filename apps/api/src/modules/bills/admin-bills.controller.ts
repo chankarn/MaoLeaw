@@ -19,6 +19,7 @@ import { CurrentUser, type JwtPayload } from '../../common/decorators/current-us
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import {
   billItemTypeSchema,
+  chargePercentSchema,
   createBillSchema,
   markShareSchema,
   updateBillSchema,
@@ -31,6 +32,8 @@ import { BillsService } from './bills.service';
 const previewSchema = z.object({
   eventId: z.string().uuid(),
   items: z.array(z.object({ price: z.number().int().nonnegative(), itemType: billItemTypeSchema })),
+  serviceChargePercent: chargePercentSchema.optional(),
+  vatPercent: chargePercentSchema.optional(),
 });
 
 const bulkMarkSchema = z.object({
@@ -78,7 +81,10 @@ export class AdminBillsController {
   @Post('/calculate-preview')
   @HttpCode(200)
   preview(@Body(new ZodValidationPipe(previewSchema)) body: z.infer<typeof previewSchema>) {
-    return this.bills.calculatePreview(body.eventId, body.items);
+    return this.bills.calculatePreview(body.eventId, body.items, {
+      serviceChargePercent: body.serviceChargePercent,
+      vatPercent: body.vatPercent,
+    });
   }
 
   @Patch(':id')

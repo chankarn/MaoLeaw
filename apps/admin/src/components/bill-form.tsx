@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { BANK_OPTIONS, calculateBill, mergeDuplicateItems, type BankCode, type BillItemType, type DrinkChoice, type PaymentType } from '@maoleaw/shared';
+import { BANK_OPTIONS, billGrandTotal, calculateBill, mergeDuplicateItems, type BankCode, type BillItemType, type DrinkChoice, type PaymentType } from '@maoleaw/shared';
 import { useEventAttendees, useEventsForBill } from '@/hooks/use-events';
 import { AttendeesCard } from '@/components/attendees-card';
 import { MAX_RECEIPT_IMAGES, useCreateBill, useReadReceipt, useUpdateBill } from '@/hooks/use-bills';
@@ -60,6 +60,8 @@ export interface BillFormInitial {
   bankCode: BankCode | null;
   bankAccountNumber: string | null;
   bankAccountName: string | null;
+  serviceChargePercent?: number;
+  vatPercent?: number;
   items: Array<{
     name: string;
     price: number;
@@ -88,6 +90,17 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
   const [bankCode, setBankCode] = useState<BankCode | ''>(initial?.bankCode ?? '');
   const [bankAccountNumber, setBankAccountNumber] = useState(initial?.bankAccountNumber ?? '');
   const [bankAccountName, setBankAccountName] = useState(initial?.bankAccountName ?? '');
+  // null = not charged; otherwise the % (applied to each person's own subtotal)
+  const [servicePct, setServicePct] = useState<number | '' | null>(initial?.serviceChargePercent || null);
+  const [vatPct, setVatPct] = useState<number | '' | null>(initial?.vatPercent || null);
+  const charges = useMemo(
+    () => ({
+      serviceChargePercent: typeof servicePct === 'number' ? servicePct : 0,
+      vatPercent: typeof vatPct === 'number' ? vatPct : 0,
+    }),
+    [servicePct, vatPct],
+  );
+  const chargesValid = [servicePct, vatPct].every((v) => v === null || (typeof v === 'number' && v >= 0 && v <= 30));
   const [rows, setRows] = useState<RowState[]>(
     initial?.items.length
       ? initial.items.map((it) => ({
@@ -145,6 +158,8 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
           `เพิ่ม ${aiRows.length} รายการจาก ${files.length} รูป${unsure ? ` (ตรวจประเภท ${unsure} รายการที่ไฮไลต์)` : ''}`,
         );
       }
+      if (result.serviceChargePercent) setServicePct(result.serviceChargePercent);
+      if (result.vatPercent) setVatPct(result.vatPercent);
       for (const w of result.warnings) toast.warning(w, { duration: 8000 });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'อ่านใบเสร็จไม่สำเร็จ');
@@ -174,11 +189,12 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
       return calculateBill(
         items,
         attendees.data.map((a) => ({ memberId: a.memberId, drinkChoice: a.drinkChoice })),
+        charges,
       );
     } catch {
       return null;
     }
-  }, [rows, attendees.data]);
+  }, [rows, attendees.data, charges]);
 
   const paymentValid =
     paymentType === 'PROMPTPAY'
@@ -194,6 +210,7 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
       return true;
     }) &&
     total > 0 &&
+    chargesValid &&
     paymentValid &&
     !submitting;
 
@@ -219,7 +236,7 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
 
     try {
       if (editing) {
-        await update.mutateAsync({ name: billName.trim(), items, ...paymentFields });
+        await update.mutateAsync({ name: billName.trim(), items, ...charges, ...paymentFields });
         toast.success('อัปเดต bill แล้ว');
         if (send) {
           router.push(`/bills/${initial!.id}?action=send`);
@@ -227,7 +244,7 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
           router.push(`/bills/${initial!.id}`);
         }
       } else {
-        const bill = (await create.mutateAsync({ eventId, name: billName.trim(), items, ...paymentFields })) as {
+        const bill = (await create.mutateAsync({ eventId, name: billName.trim(), items, ...charges, ...paymentFields })) as {
           id: string;
         };
         if (send) {
@@ -625,9 +642,49 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
             </div>
           </div>
 
-          <div className="flex items-center justify-between border-t pt-4 text-lg">
-            <span className="font-semibold">รวม</span>
-            <span className="font-mono font-semibold tabular-nums">{formatBaht(total)}</span>
+          <div className="space-y-2 rounded-md border bg-muted/20 p-3">
+            <p className="text-xs text-muted-foreground">
+              ค่าบริการ / VAT คิดเป็น % จากยอดของแต่ละคน (VAT คิดทบบนค่าบริการ แบบใบเสร็จร้านไทย) — ไม่ต้องใส่เป็นรายการ
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <ChargeInput label="ค่าบริการ" value={servicePct} suggested={10} onChange={setServicePct} />
+              <ChargeInput label="VAT" value={vatPct} suggested={7} onChange={setVatPct} />
+            </div>
+          </div>
+
+          <div className="space-y-1 border-t pt-4">
+            {(charges.serviceChargePercent > 0 || charges.vatPercent > 0) && (
+              <>
+                <div className="flex justify-between text-sm text-muted-foreground">
+                  <span>ยอดรายการ</span>
+                  <span className="font-mono tabular-nums">{formatBaht(total)}</span>
+                </div>
+                {charges.serviceChargePercent > 0 && (
+                  <div className="flex justify-between text-sm text-muted-foreground">
+                    <span>+ ค่าบริการ {charges.serviceChargePercent}%</span>
+                    <span className="font-mono tabular-nums">
+                      {formatBaht(Math.round((total * charges.serviceChargePercent) / 100))}
+                    </span>
+                  </div>
+                )}
+                {charges.vatPercent > 0 && (
+                  <div className="flex justify-between text-sm text-muted-foreground">
+                    <span>+ VAT {charges.vatPercent}%</span>
+                    <span className="font-mono tabular-nums">
+                      {formatBaht(
+                        billGrandTotal(total, charges) -
+                          total -
+                          Math.round((total * charges.serviceChargePercent) / 100),
+                      )}
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+            <div className="flex items-center justify-between text-lg">
+              <span className="font-semibold">รวม</span>
+              <span className="font-mono font-semibold tabular-nums">{formatBaht(billGrandTotal(total, charges))}</span>
+            </div>
           </div>
 
           <div className="flex justify-end gap-2">
@@ -692,6 +749,48 @@ export function BillForm({ initial, presetEventId = '' }: Props) {
           </Card>
         </aside>
       </div>
+    </div>
+  );
+}
+
+/** Off → "+ ค่าบริการ" button; on → % input with a remove button. */
+function ChargeInput({
+  label,
+  value,
+  suggested,
+  onChange,
+}: {
+  label: string;
+  value: number | '' | null;
+  suggested: number;
+  onChange: (v: number | '' | null) => void;
+}) {
+  if (value === null) {
+    return (
+      <Button type="button" variant="outline" size="sm" onClick={() => onChange(suggested)}>
+        <Plus className="mr-1 h-3.5 w-3.5" /> {label}
+      </Button>
+    );
+  }
+  const invalid = value === '' || value < 0 || value > 30;
+  return (
+    <div className={cn('flex items-center gap-1.5 rounded-md border bg-white py-1 pl-3 pr-1 text-sm', invalid && 'border-destructive')}>
+      <span>{label}</span>
+      <Input
+        type="number"
+        inputMode="decimal"
+        min={0}
+        max={30}
+        step={0.5}
+        value={value}
+        onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
+        className="h-8 w-16 text-right"
+        aria-label={`${label} (%)`}
+      />
+      <span className="text-muted-foreground">%</span>
+      <Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={`เอา${label}ออก`} onClick={() => onChange(null)}>
+        <Trash2 className="h-3.5 w-3.5" />
+      </Button>
     </div>
   );
 }

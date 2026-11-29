@@ -1352,6 +1352,13 @@ API (BillsService.claimPaid):
 
 Admin mark PENDING ล้างข้อมูลสลิปทั้งหมด (คืน transRef ให้ใช้ใหม่ได้)
 
+### 9.2.6 Service charge and VAT (2026-11-29)
+- `Bill.serviceChargePercent` / `Bill.vatPercent` (0–30, 0 = none). Applied by `applyCharges()` in `bill-calc.ts` to each person's own subtotal, Thai-receipt style: service on the subtotal, VAT on subtotal + service, total ceil'd. So charges follow what each person had instead of an equal slice (the old workaround was a SHARED "service charge" row).
+- `BillShare.serviceAmount` / `vatAmount` store the parts; `amount` = shared + drink + mixer + service + VAT. `Bill.totalAmount` = `billGrandTotal()` (what the restaurant charges).
+- Changing only the % on a DRAFT recomputes shares (`recomputeDraftShares`). Sent bills keep their snapshot.
+- Receipt AI no longer returns service/VAT lines as items; it reports the % (or the parser derives it from such lines) and the admin form fills the % in.
+- Mixer default set changed the same day: liquor drinkers + non-drinkers (beer drinkers excluded).
+
 ### 9.2.7 Event surveys (2026-11-14)
 - **Model**: `Survey` (per event; DRAFT → OPEN → CLOSED, soft delete) → `SurveyQuestion` (SHORT | LONG | SINGLE | MULTI, required, min/maxSelect, imagePath) → `SurveyOption` (label, imagePath). `SurveyRecipient` snapshots who is asked at send time; `SurveyResponse` holds one JSON answer set per member (`[{questionId, text, optionIds}]`), validated by `checkAnswers()` in `packages/shared/src/survey.ts` (also used by the LIFF form).
 - **Audience**: ATTENDEES (event submissions) · SELECTED (`selectedMemberIds`) · ALL_MEMBERS. Guests, banned and unregistered members are never recipients. Audience is fixed once sent.

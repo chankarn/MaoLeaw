@@ -241,6 +241,29 @@ export default function MyBillPage() {
                 total={myShare.mixerAmount}
                 items={lineItems.filter((l) => l.bucket === 'mixer')}
               />
+              {myShare.serviceAmount + myShare.vatAmount > 0 && (
+                <div className="space-y-1 border-t border-stone-200 pt-2.5">
+                  <p className="flex items-center justify-between font-medium">
+                    <span>
+                      🧾 ค่าบริการ / VAT
+                      <span className="ml-1 text-[11px] font-normal text-muted-foreground">คิดจากยอดของคุณ</span>
+                    </span>
+                    <span className="font-mono tabular-nums">{formatBaht(myShare.serviceAmount + myShare.vatAmount)}</span>
+                  </p>
+                  {myShare.serviceAmount > 0 && (
+                    <p className="flex justify-between pl-6 text-xs text-muted-foreground">
+                      <span>ค่าบริการ {bill.serviceChargePercent}%</span>
+                      <span className="font-mono tabular-nums">{formatBaht(myShare.serviceAmount)}</span>
+                    </p>
+                  )}
+                  {myShare.vatAmount > 0 && (
+                    <p className="flex justify-between pl-6 text-xs text-muted-foreground">
+                      <span>VAT {bill.vatPercent}%</span>
+                      <span className="font-mono tabular-nums">{formatBaht(myShare.vatAmount)}</span>
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="flex items-center justify-between border-t border-stone-200 pt-2.5">
                 <span className="font-semibold">รวมทั้งหมด</span>
                 <span className="font-mono text-lg font-bold tabular-nums text-primary">
